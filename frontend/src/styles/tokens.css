@@ -1,19 +1,56 @@
-:root {
-  --bg: #FFF6DE;
-  --surface: #FFFFFF;
-  --text: #111111;
-  --muted: #4A4A4A;
-  --line: #111111;
-  --shadow: #111111;
-  --primary: #FFD23F;
-  --violet: #B8A4FF;
-  --confirmed: #7CE0A3;
-  --unclear: #FFB347;
-  --missing: #FF8F85;
-  --ink-on-fill: #111111;
+/* BriefReady design tokens: "the brief fills in".
+   Near-black, hairline borders, one violet accent. Status is carried by SHAPE as well as colour:
+   Missing = dashed empty slot, Unclear = hatched slot, Confirmed = solid slot.
+   Dark is the default; [data-theme='light'] is a warm paper theme. */
 
-  --font-sans: 'Space Grotesk', system-ui, -apple-system, sans-serif;
-  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+:root {
+  color-scheme: dark;
+
+  --bg: #0b0b0d;
+  --bg-elevated: #0f0f12;
+  --surface: #121215;
+  --surface-2: #17171b;
+  --surface-3: #1e1e23;
+  --grid-line: rgba(255, 255, 255, 0.03);
+
+  --text: #ececef;
+  --text-strong: #ffffff;
+  --muted: #a3a3ad;
+  --subtle: #8c8c97;
+
+  --line: #232328;
+  --line-strong: #34343c;
+  --line-hover: #46464f;
+
+  --primary: #7c5cf0;
+  --primary-strong: #6a48e6;
+  --primary-soft: rgba(124, 92, 240, 0.14);
+  --primary-ink: #ffffff;
+  --violet: #b6a6ff;
+  --focus: #c3b6ff;
+
+  /* Status: fg = text/icon, bg = tint, bd = border, fill = slot fill */
+  --confirmed: #c4b6ff;
+  --confirmed-bg: rgba(124, 92, 240, 0.13);
+  --confirmed-bd: rgba(182, 166, 255, 0.4);
+  --confirmed-fill: #7c5cf0;
+  --unclear: #f5cd5b;
+  --unclear-bg: rgba(245, 205, 91, 0.1);
+  --unclear-bd: rgba(245, 205, 91, 0.38);
+  --unclear-fill: rgba(245, 205, 91, 0.85);
+  --missing: #fca5a5;
+  --missing-bg: rgba(248, 113, 113, 0.1);
+  --missing-bd: rgba(248, 113, 113, 0.4);
+  --missing-line: rgba(248, 113, 113, 0.75);
+  --na-fill: #2a2a31;
+
+  /* Legacy aliases still referenced by markup */
+  --ink-on-fill: var(--text);
+  --shadow: rgba(0, 0, 0, 0.6);
+
+  --font-sans: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-display: 'Instrument Serif', 'Iowan Old Style', Georgia, 'Times New Roman', serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
   --sp-1: 4px;
   --sp-2: 8px;
@@ -22,43 +59,62 @@
   --sp-5: 24px;
   --sp-6: 32px;
   --sp-7: 48px;
+  --sp-8: 64px;
 
-  --border-w: 3px;
-  --badge-border-w: 2px;
-  --shadow-card: 6px 6px 0 var(--shadow);
-  --shadow-btn: 4px 4px 0 var(--shadow);
-  --shadow-btn-hover: 5px 5px 0 var(--shadow);
-  --max-width: 1200px;
+  --r-sm: 6px;
+  --r: 10px;
+  --r-lg: 10px;
+  --r-pill: 999px;
+  --border-w: 1px;
+  --shadow-card: none;
+  --shadow-pop: 0 18px 48px -16px rgba(0, 0, 0, 0.75);
+
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --dur: 160ms;
+  --max-width: 1320px;
+  --landing-width: 1200px;
+  --reading-width: 720px;
+  --sidebar-w: 232px;
 }
 
-:root[data-theme='dark'] {
-  --bg: #141414;
-  --surface: #222222;
-  --text: #FFF6DE;
-  --muted: #C9C3B3;
-  --line: #FFF6DE;
-  --shadow: #000000;
-  --primary: #FFD23F;
-  --violet: #B8A4FF;
-  --confirmed: #7CE0A3;
-  --unclear: #FFB347;
-  --missing: #FF8F85;
-  --ink-on-fill: #111111;
-}
+:root[data-theme='light'] {
+  color-scheme: light;
+  --bg: #faf9f6;
+  --bg-elevated: #ffffff;
+  --surface: #ffffff;
+  --surface-2: #f4f2ee;
+  --surface-3: #ebe8e2;
+  --grid-line: rgba(40, 30, 10, 0.045);
 
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) {
-    --bg: #141414;
-    --surface: #222222;
-    --text: #FFF6DE;
-    --muted: #C9C3B3;
-    --line: #FFF6DE;
-    --shadow: #000000;
-    --primary: #FFD23F;
-    --violet: #B8A4FF;
-    --confirmed: #7CE0A3;
-    --unclear: #FFB347;
-    --missing: #FF8F85;
-    --ink-on-fill: #111111;
-  }
+  --text: #1a1920;
+  --text-strong: #0b0a10;
+  --muted: #55535d;
+  --subtle: #6a6873;
+
+  --line: #e5e2db;
+  --line-strong: #d2cec5;
+  --line-hover: #b9b4aa;
+
+  --primary: #6a48e6;
+  --primary-strong: #5a38d6;
+  --primary-soft: rgba(106, 72, 230, 0.1);
+  --violet: #5534cf;
+  --focus: #6a48e6;
+
+  --confirmed: #4a2bbd;
+  --confirmed-bg: rgba(106, 72, 230, 0.09);
+  --confirmed-bd: rgba(106, 72, 230, 0.35);
+  --confirmed-fill: #6a48e6;
+  --unclear: #855800;
+  --unclear-bg: rgba(214, 158, 20, 0.13);
+  --unclear-bd: rgba(184, 130, 0, 0.42);
+  --unclear-fill: rgba(212, 150, 0, 0.9);
+  --missing: #b42318;
+  --missing-bg: rgba(220, 38, 38, 0.07);
+  --missing-bd: rgba(200, 40, 30, 0.35);
+  --missing-line: rgba(200, 40, 30, 0.7);
+  --na-fill: #ddd9d1;
+
+  --shadow: rgba(30, 20, 0, 0.12);
+  --shadow-pop: 0 20px 48px -18px rgba(30, 20, 0, 0.28);
 }

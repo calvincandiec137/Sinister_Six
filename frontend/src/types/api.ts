@@ -1,4 +1,8 @@
-export type Status = 'confirmed' | 'unclear' | 'missing';
+// Types mirroring the backend API contract (backend/app/schemas/api.py). See docs/api-contract.md.
+
+export type Status = 'confirmed' | 'unclear' | 'missing' | 'not_applicable';
+export type Priority = 'critical' | 'important' | 'optional';
+export type ChannelId = 'whatsapp' | 'gmail';
 
 export interface Flag {
   kind: 'vague' | 'hedge' | 'conflict';
@@ -8,19 +12,34 @@ export interface Flag {
 }
 
 export interface Decision {
-  id: string;
+  decision_id: string;
+  kind: 'canonical' | 'template' | 'custom';
+  source: string;
   label: string;
+  description: string;
+  category: string;
   status: Status;
+  current_value: string | null;
+  user_value: string | null;
   quote: string | null;
   start: number | null;
   end: number | null;
+  source_message_id: number | null;
   reason: string;
+  flags: Flag[];
+  origin: 'none' | 'request' | 'reply' | 'edit' | 'scope';
+  edited: boolean;
   gate: 'quote' | 'build' | 'neither';
   gate_state: 'passing' | 'warning' | 'blocking';
   weight: number;
-  flags: Flag[];
-  origin: 'request' | 'reply' | 'edit';
-  edited_value: string | null;
+  priority: Priority;
+  blocking: boolean;
+  applicable: boolean;
+  removed: boolean;
+  suggested_question: string | null;
+  version: number;
+  updated_at: string | null;
+  confirmed_at: string | null;
 }
 
 export interface Readiness {
@@ -28,69 +47,262 @@ export interface Readiness {
   ready_to_build: boolean;
   blocking_quote_ids: string[];
   blocking_build_ids: string[];
-  counts: {
-    confirmed: number;
-    unclear: number;
-    missing: number;
-  };
+  counts: { confirmed: number; unclear: number; missing: number; not_applicable: number };
+}
+
+export interface MissingItem {
+  requirement_id: string;
+  label: string;
+  description: string;
+  category: string;
+  status: Status;
+  priority: Priority;
+  source: 'Canonical Decision' | 'Project Template' | 'User Added' | 'AI Suggested';
+  applicable: boolean;
+  blocking: boolean;
+  suggested_question: string | null;
+  evidence_quote: string | null;
 }
 
 export interface Question {
+  id: number;
   n: number;
-  id: string;
   text: string;
-  options: string[];
+  original_text: string;
   closes: string[];
+  options: string[];
+  selected: boolean;
+  edited: boolean;
+  source: 'bank' | 'template' | 'scope' | 'custom';
   score: number;
+  stale: boolean;
 }
 
-export interface Change {
+export interface QuestionRound {
+  id: number;
+  status: 'draft' | 'sent' | 'superseded';
+  created_at: string;
+  sent_at: string | null;
+  questions: Question[];
+}
+
+export interface ProjectMessage {
+  id: number;
+  kind: 'request' | 'reply' | 'later' | 'outbound';
+  masked_text: string;
+  raw_text: string;
+  mask_map: Record<string, string>;
+  created_at: string;
+}
+
+export interface Proposal {
+  id: number;
+  message_id: number;
   decision_id: string;
-  before_status: Status;
-  after_status: Status;
-  before_quote: string | null;
-  after_quote: string | null;
-  reply_start: number;
-  reply_end: number;
+  quote: string | null;
+  start: number | null;
+  end: number | null;
+  proposed_status: 'confirmed' | 'unclear';
+  reason: string;
+  question_n: number | null;
+  state: 'pending' | 'applied' | 'rejected' | 'unresolved';
+  source: 'ai' | 'rule';
+  created_at: string;
 }
 
-export interface ScopeItem {
-  text: string;
+export interface Finding {
+  id: number;
+  message_id: number;
+  kind: 'new' | 'changed' | 'contradiction' | 'excluded';
+  decision_id: string | null;
   quote: string;
   start: number;
   end: number;
-  reason: string;
+  brief_value: string | null;
+  severity: 'high' | 'medium' | 'low';
+  hedged: boolean;
+  explanation: string;
+  source: 'rule' | 'ai' | 'reply';
+  status: 'open' | 'asked' | 'added' | 'ignored';
+  exclusion_id: number | null;
+  created_at: string;
+  action_at: string | null;
+  project_id?: number;
+  project_name?: string;
 }
 
-export interface AnalyseResponse {
-  mode: 'ai' | 'rules_only';
+export interface Exclusion {
+  id: number;
+  text: string;
+  source: 'user' | 'suggested_default';
+}
+
+export interface PolicyVerdict {
+  allowed: boolean;
+  results: { rule: string; pass: boolean; reason: string }[];
+  unchecked_lines?: string[];
+}
+
+export interface Approval {
+  id: number;
+  project_id: number;
+  draft_id: number | null;
+  channel: ChannelId;
+  subject: string | null;
+  tone: string;
+  final_text: string;
+  edited: boolean;
+  policy: PolicyVerdict;
+  status: 'pending' | 'approved' | 'rejected' | 'sent_manually';
+  created_at: string;
+  decided_at: string | null;
+  project_name?: string | null;
+  client_name?: string | null;
+}
+
+export interface Workspace {
+  project: {
+    id: number;
+    name: string;
+    channel: ChannelId;
+    thread_subject: string | null;
+    signature: string | null;
+    project_type: string | null;
+    project_type_label: string | null;
+    suggested_project_type: string | null;
+    suggested_project_type_label: string | null;
+    status_label: string;
+    brief_version: number;
+    created_at: string;
+    updated_at: string;
+  };
+  client: { id: number; name: string; business: string };
+  analysis: {
+    status: 'pending' | 'done' | 'failed';
+    mode: 'ai' | 'rules_only' | null;
+    error: string | null;
+    injection_suspected: boolean;
+    vague_terms: { text: string; start: number; end: number }[];
+    verification: {
+      quotes_proposed?: number; quotes_verified?: number; quotes_failed?: number; repaired?: boolean;
+      project_type_source?: 'ai' | 'rule' | 'rule_fallback' | null; project_type_quote?: string | null;
+    };
+  };
+  messages: ProjectMessage[];
   decisions: Decision[];
   readiness: Readiness;
-  questions: Question[];
-  vague_terms: { text: string; start: number; end: number }[];
-  verification: {
-    quotes_proposed: number;
-    quotes_verified: number;
-    quotes_failed: number;
-  };
-  injection_suspected: boolean;
+  missing: MissingItem[];
+  question_round: QuestionRound | null;
+  proposals: Proposal[];
+  findings: Finding[];
+  exclusions: Exclusion[];
+  approvals: Approval[];
 }
 
-export interface ClarifyResponse {
-  mode: 'ai' | 'rules_only';
-  decisions: Decision[];
-  changes: Change[];
-  scope_drift: ScopeItem[];
-  readiness: Readiness;
-  questions: Question[];
-  verification: AnalyseResponse['verification'];
-  injection_suspected: boolean;
+export interface DraftVariant {
+  tone: 'short' | 'friendly' | 'formal' | 'plain';
+  source: 'ai' | 'template';
+  subject: string | null;
+  greeting: string;
+  intro: string;
+  closing: string;
+  body: string;
+  verdict: PolicyVerdict;
 }
 
-export interface ApiError {
-  error: {
-    code: 'EMPTY_INPUT' | 'INPUT_TOO_LONG' | 'NOT_A_REQUEST' | 'UNSUPPORTED_SAMPLE';
-    message: string;
-    retry_after_seconds?: number;
+export interface DraftResponse {
+  draft_id: number;
+  mode: 'ai' | 'template';
+  channel: ChannelId;
+  subject: string | null;
+  variants: DraftVariant[];
+  dropped: { tone: string; errors: string[] }[];
+  ai_error: string | null;
+  fallback_copy_status: string;
+  questions: { id: number; text: string }[];
+  placeholders: Record<string, string>;
+}
+
+export interface Brief {
+  summary: string;
+  project_type: string | null;
+  version: number;
+  confirmed: BriefRow[];
+  deliverables: BriefRow[];
+  constraints: BriefRow[];
+  responsibilities: BriefRow[];
+  missing: { decision_id: string; label: string; status: Status; priority: Priority }[];
+  exclusions: Exclusion[];
+  definition_of_done: string;
+  markdown: string;
+}
+
+export interface BriefRow {
+  decision_id: string;
+  label: string;
+  value: string;
+  status: Status;
+  quote: string | null;
+  edited: boolean;
+}
+
+export interface TimelineEvent {
+  id: number;
+  type: string;
+  actor: 'user' | 'ai' | 'system';
+  summary: string;
+  data: Record<string, unknown>;
+  created_at: string;
+}
+
+export interface DashboardProject {
+  id: number;
+  name: string;
+  client_name: string;
+  business: string;
+  channel: ChannelId;
+  status_label: string;
+  analysis_mode: 'ai' | 'rules_only' | null;
+  counts: Readiness['counts'];
+  ready_to_quote: boolean;
+  ready_to_build: boolean;
+  missing_critical: number;
+  pending_proposals: number;
+  pending_approvals: number;
+  open_findings: number;
+  updated_at: string;
+}
+
+export interface Dashboard {
+  totals: { projects: number; pending_clarifications: number; missing_critical: number; pending_approvals: number; open_findings: number };
+  projects: DashboardProject[];
+  recent_findings: Finding[];
+  approvals: Approval[];
+}
+
+export interface Registry {
+  decisions: { id: string; label: string; description: string; gate: string; weight: number }[];
+  project_types: { id: string; label: string; items: string[] }[];
+  suggested_exclusions: string[];
+  suggested_exclusions_status: string;
+}
+
+export interface Health {
+  ok: boolean;
+  database: string;
+  ai: {
+    mode: 'ai' | 'rules_only';
+    provider: string | null;
+    model: string | null;
+    output_mode?: string | null;
+    reason: string | null;
+    last_error?: string | null;
   };
+}
+
+export interface ApiErrorBody {
+  code: string;
+  message: string;
+  details?: unknown;
+  retry_after_seconds?: number;
 }

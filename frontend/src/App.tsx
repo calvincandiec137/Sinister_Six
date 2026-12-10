@@ -3,7 +3,8 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { DemoProvider } from './store/demoStore';
 import { AppShell } from './components/AppShell';
 import { HomeScreen } from './screens/HomeScreen';
-import { ReviewScreen } from './screens/ReviewScreen';
+import { DashboardScreen } from './screens/DashboardScreen';
+import { ProjectScreen } from './screens/project/ProjectScreen';
 import { InboxScreen } from './screens/InboxScreen';
 import { ClientsScreen } from './screens/ClientsScreen';
 import { PolicyScreen } from './screens/PolicyScreen';
@@ -15,8 +16,10 @@ export const App: React.FC = () => (
       <AppShell>
         <Routes>
           <Route path="/" element={<HomeScreen />} />
-          <Route path="/review" element={<ReviewScreen />} />
-          <Route path="/review/:briefId" element={<ReviewScreen />} />
+          <Route path="/dashboard" element={<DashboardScreen />} />
+          <Route path="/projects/:projectId" element={<ProjectScreen />} />
+          {/* The old in-browser review screen was replaced by backend projects. */}
+          <Route path="/review/*" element={<Navigate to="/" replace />} />
           <Route path="/inbox" element={<InboxScreen />} />
           <Route path="/inbox/:threadId" element={<InboxScreen />} />
           <Route path="/clients" element={<ClientsScreen />} />

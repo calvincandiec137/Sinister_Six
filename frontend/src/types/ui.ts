@@ -1,26 +1,15 @@
-import type { AnalyseResponse, ClarifyResponse, Decision, Readiness } from './api';
+// UI-only demo types (simulated inbox, client history, policy, connections).
+// Real project/brief data lives in the backend; see types/api.ts.
 
 export type Channel = 'gmail' | 'whatsapp';
 export type ClientStatus = 'Active' | 'Delivered' | 'Lost';
-export type BriefStage = 'review' | 'waiting' | 'reply_received' | 'updated';
 
-export interface BriefRecord {
+/** Historic brief versions shown for demo clients (static sample data). */
+export interface LegacyDecision {
   id: string;
-  clientId: string;
-  clientName: string;
-  business: string;
-  channel: Channel;
-  rawText: string;
-  maskedText: string;
-  createdAt: string;
-  statusLabel: string;
-  analysis: AnalyseResponse;
-  replyText?: string;
-  clarify?: ClarifyResponse;
-  stage: BriefStage;
-  suggestedUpdates: Record<string, { quote: string; reason: string }>;
-  addedScopeTexts: string[];
-  ignoredScopeTexts: string[];
+  label: string;
+  status: 'confirmed' | 'unclear' | 'missing';
+  quote: string | null;
 }
 
 export interface BriefVersion {
@@ -29,8 +18,8 @@ export interface BriefVersion {
   date: string;
   project: string;
   counts: { confirmed: number; unclear: number; missing: number };
-  readiness: Readiness;
-  decisions: Decision[];
+  readiness: { ready_to_quote: boolean; ready_to_build: boolean };
+  decisions: LegacyDecision[];
 }
 
 export interface Client {
@@ -43,7 +32,8 @@ export interface Client {
   contactEmail: string;
   contactPhone?: string;
   notes: string;
-  briefId?: string;
+  /** Backend project created from this client's message (set after analysis). */
+  projectId?: number;
   versions: BriefVersion[];
 }
 

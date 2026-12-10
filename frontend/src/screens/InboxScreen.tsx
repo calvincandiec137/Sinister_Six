@@ -3,8 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import type { Channel } from '../types/ui';
 import { useDemo } from '../store/demoStore';
 import { STRINGS } from '../copy/strings';
-import { analyse } from '../mock/api';
-import { maskText } from '../shield/mask';
+import { api, errorMessage } from '../api/client';
 import { Badge } from '../components/Badge';
 import { Banner } from '../components/Banner';
 import { Button } from '../components/Button';
@@ -13,11 +12,56 @@ import { EmptyState } from '../components/EmptyState';
 import { Input, Select, Textarea } from '../components/Field';
 import { ChatIcon, MailIcon } from '../components/Icons';
 import { SendModal } from '../components/SendModal';
+import { PageHeader, Skeleton } from '../components/Layout';
+import { BriefMap } from '../components/BriefMap';
+import { canonicalDecisions, canonicalProgress } from '../lib/readiness';
+import type { Workspace } from '../types/api';
+
+/** Context for the selected (simulated) thread. A linked project shows its REAL brief state. */
+const InboxContext: React.FC<{ name?: string; business?: string; projectId?: number }> = ({ name, business, projectId }) => {
+  const navigate = useNavigate();
+  const [ws, setWs] = useState<Workspace | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    setWs(null);
+    setFailed(false);
+    if (!projectId) return;
+    api.project(projectId).then(setWs).catch(() => setFailed(true));
+  }, [projectId]);
+  if (!name) return null;
+  const canon = ws ? canonicalDecisions(ws.decisions) : [];
+  const cp = ws ? canonicalProgress(ws.decisions) : null;
+  return (
+    <aside className="inbox-context br-card br-card-sm stack-3" aria-label="Client context">
+      <div className="stack-1">
+        <span className="section-label">Client</span>
+        <strong className="strong">{name}</strong>
+        {business && <span className="subtle">{business}</span>}
+        <span><Badge tone="neutral">Simulated conversation</Badge></span>
+      </div>
+      <div className="divider" />
+      {!projectId ? (
+        <p className="subtle">No brief yet. Analyse the latest client message to create one on the server.</p>
+      ) : failed ? (
+        <p className="subtle">The linked project could not be loaded.</p>
+      ) : !ws || !cp ? (
+        <Skeleton height={60} />
+      ) : (
+        <div className="stack-2">
+          <span className="section-label">Linked brief (real)</span>
+          <BriefMap items={canon.map((d) => ({ id: d.decision_id, label: d.label, status: d.status }))} size="sm" />
+          <span className="subtle">{cp.confirmed} of {cp.applicable} applicable decisions confirmed · {ws.project.status_label}</span>
+          <div><Button size="sm" onClick={() => navigate(`/projects/${projectId}`)}>Open project</Button></div>
+        </div>
+      )}
+    </aside>
+  );
+};
 
 export const InboxScreen: React.FC = () => {
   const { threadId } = useParams<{ threadId?: string }>();
   const navigate = useNavigate();
-  const { state, dispatch, createBriefFromAnalysis, showToast } = useDemo();
+  const { state, dispatch, showToast } = useDemo();
 
   const [search, setSearch] = useState('');
   const [channelFilter, setChannelFilter] = useState<'all' | Channel>('all');
@@ -54,7 +98,7 @@ export const InboxScreen: React.FC = () => {
     ? state.clients.find((c) => c.id === activeThread.clientId)
     : undefined;
 
-  const existingBrief = client?.briefId ? state.briefs[client.briefId] : undefined;
+  const existingProjectId = client?.projectId;
 
   const channelConnector = activeThread ? state.connectors[activeThread.channel] : undefined;
 
@@ -90,34 +134,26 @@ export const InboxScreen: React.FC = () => {
     ? [...activeThread.messages].reverse().find((m) => m.sender === 'in')
     : undefined;
 
+  const [analyseError, setAnalyseError] = useState<string | null>(null);
+
   const handleAnalyseThread = async () => {
     if (!activeThread || !latestClientMessage) return;
     setAnalysing(true);
+    setAnalyseError(null);
     try {
-      const res = await analyse({ text: latestClientMessage.text });
-      const briefId =
-        activeThread.id === 'th_salon'
-          ? 'br_salon'
-          : activeThread.id === 'th_gym'
-          ? 'br_gym'
-          : activeThread.id === 'th_bakery'
-          ? 'br_bakery'
-          : `br_${state.counter}`;
-
-      const masked = maskText(latestClientMessage.text, state.policy.mask).masked;
-      const brief = createBriefFromAnalysis({
-        id: briefId,
-        clientId: activeThread.clientId,
-        clientName: activeThread.clientName,
-        business: client?.business ?? 'website',
+      const ws = await api.analyse({
+        text: latestClientMessage.text,
+        client_name: activeThread.clientName,
+        business: client?.business ?? '',
+        project_name: client?.project,
         channel: activeThread.channel,
-        rawText: latestClientMessage.text,
-        maskedText: masked,
-        analysis: res,
+        thread_subject: activeThread.channel === 'gmail' ? `${client?.project ?? 'Project'} enquiry` : null,
       });
-      dispatch({ type: 'SAVE_NEW_BRIEF', brief, client: client ? { ...client, briefId } : undefined });
-      showToast('Analysed message');
-      navigate(`/review/${briefId}`);
+      dispatch({ type: 'LINK_PROJECT', clientId: activeThread.clientId, projectId: ws.project.id });
+      showToast('Request analysed');
+      navigate(`/projects/${ws.project.id}`);
+    } catch (err) {
+      setAnalyseError(errorMessage(err));
     } finally {
       setAnalysing(false);
     }
@@ -125,12 +161,13 @@ export const InboxScreen: React.FC = () => {
 
   return (
     <div className="stack-5">
-      <header className="stack-2">
-        <h1>{STRINGS.inbox.title}</h1>
-        <p className="muted">{STRINGS.inbox.subtitle}</p>
-      </header>
+      <PageHeader
+        eyebrow={<>Inbox <Badge tone="neutral">Simulated demo data</Badge></>}
+        title={STRINGS.inbox.title}
+        subtitle="Read sample client conversations and turn a client message into a real, saved brief. Replies here are simulated; nothing is sent."
+      />
 
-      <div className="inbox-grid">
+      <div className="inbox-3">
         <div className="stack-4">
           <Input
             id="inbox-search"
@@ -185,8 +222,7 @@ export const InboxScreen: React.FC = () => {
                   <Card
                     key={t.id}
                     compact
-                    className="stack-1"
-                    style={isSelected ? { background: 'var(--violet)', color: 'var(--ink-on-fill)' } : undefined}
+                    className={`stack-1 is-interactive ${isSelected ? 'is-selected' : ''}`}
                   >
                     <div className="row-between">
                       <button
@@ -238,12 +274,12 @@ export const InboxScreen: React.FC = () => {
                     {activeThread.channel === 'whatsapp' ? 'WhatsApp' : 'Gmail'}
                   </Badge>
                 </div>
-                {existingBrief ? (
+                {existingProjectId ? (
                   <Button
                     variant="primary"
-                    onClick={() => navigate(`/review/${existingBrief.id}`)}
+                    onClick={() => navigate(`/projects/${existingProjectId}`)}
                   >
-                    Open brief
+                    Open project
                   </Button>
                 ) : (
                   <Button
@@ -255,6 +291,7 @@ export const InboxScreen: React.FC = () => {
                   </Button>
                 )}
               </div>
+              {analyseError && <p role="alert" className="muted">{analyseError}</p>}
 
               {readBlockedReason ? (
                 <Banner tone="warning">
@@ -264,17 +301,11 @@ export const InboxScreen: React.FC = () => {
               ) : (
                 <div className="stack-3">
                   {activeThread.messages.map((m) => (
-                    <div
-                      key={m.id}
-                      style={{
-                        border: '2px solid var(--line)',
-                        padding: '12px',
-                        background: m.sender === 'in' ? 'var(--bg)' : 'var(--surface)',
-                      }}
-                    >
-                      <div className="row-between" style={{ marginBottom: 6 }}>
-                        <strong>{m.sender === 'in' ? activeThread.clientName : 'You'}</strong>
-                        <span className="muted" style={{ fontSize: 12 }}>
+                    <div key={m.id} className={`bubble ${m.sender === 'out' ? 'out' : ''}`}>
+                      <div className="row-between" style={{ marginBottom: 6, gap: 8 }}>
+                        <strong className="strong" style={{ fontSize: 13 }}>{m.sender === 'in' ? activeThread.clientName : 'You'}</strong>
+                        <span className="row-tight subtle" style={{ fontSize: 12 }}>
+                          {m.sender === 'out' && <Badge tone="neutral">Sent (simulated)</Badge>}
                           {m.time}
                         </span>
                       </div>
@@ -284,7 +315,7 @@ export const InboxScreen: React.FC = () => {
                 </div>
               )}
 
-              <div className="stack-3" style={{ borderTop: '3px solid var(--line)', paddingTop: 16 }}>
+              <div className="stack-3" style={{ borderTop: '1px solid var(--line)', paddingTop: 16 }}>
                 <Select
                   id="inbox-template"
                   label="Insert template"
@@ -333,6 +364,7 @@ export const InboxScreen: React.FC = () => {
             </Card>
           )}
         </div>
+        <InboxContext name={activeThread?.clientName} business={client?.business} projectId={existingProjectId} />
       </div>
 
       {activeThread && (

@@ -7,6 +7,7 @@ import { Badge } from '../components/Badge';
 import { Banner } from '../components/Banner';
 import { Button } from '../components/Button';
 import { Card } from '../components/Card';
+import { PageHeader } from '../components/Layout';
 import { Input, Select, Textarea } from '../components/Field';
 import { Switch } from '../components/Switch';
 import { Table } from '../components/Table';
@@ -84,10 +85,18 @@ export const PolicyScreen: React.FC = () => {
 
   return (
     <div className="stack-5">
-      <header className="stack-2">
-        <h1>{STRINGS.policy.title}</h1>
-        <p className="muted">{STRINGS.policy.subtitle}</p>
-      </header>
+      <PageHeader
+        eyebrow="Settings"
+        title={STRINGS.policy.title}
+        subtitle={STRINGS.policy.subtitle}
+      />
+      <Banner tone="info">
+        <span>
+          <strong>Where these rules apply.</strong> This page configures the send checks for the simulated inbox and the tester, in your browser.
+          Drafts made in a project are always checked on the server with fixed rules: at most 5 questions, and no prices, discounts,
+          legal promises, unconfirmed deadlines, links or email addresses. Changes here do not change the server’s checks.
+        </span>
+      </Banner>
 
       <div className="policy-grid">
         <div className="stack-5">

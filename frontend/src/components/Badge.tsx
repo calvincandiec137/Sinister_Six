@@ -1,7 +1,7 @@
 import React from 'react';
 import { CheckIcon, SquareIcon, TriangleIcon } from './Icons';
 
-export type DecisionStatus = 'confirmed' | 'unclear' | 'missing';
+export type DecisionStatus = 'confirmed' | 'unclear' | 'missing' | 'not_applicable';
 
 export const StatusBadge: React.FC<{ status: DecisionStatus }> = ({ status }) => {
   if (status === 'confirmed') {
@@ -20,6 +20,14 @@ export const StatusBadge: React.FC<{ status: DecisionStatus }> = ({ status }) =>
       </span>
     );
   }
+  if (status === 'not_applicable') {
+    return (
+      <span className="br-badge br-badge-neutral">
+        <span aria-hidden="true">—</span>
+        <span>Not applicable</span>
+      </span>
+    );
+  }
   return (
     <span className="br-badge br-badge-missing">
       <SquareIcon />
@@ -27,6 +35,12 @@ export const StatusBadge: React.FC<{ status: DecisionStatus }> = ({ status }) =>
     </span>
   );
 };
+
+export const SeverityBadge: React.FC<{ severity: 'high' | 'medium' | 'low' }> = ({ severity }) => (
+  <span className={`br-badge br-badge-${severity === 'high' ? 'missing' : severity === 'medium' ? 'unclear' : 'neutral'}`}>
+    {severity === 'high' ? 'High' : severity === 'medium' ? 'Medium' : 'Low'} severity
+  </span>
+);
 
 export const Badge: React.FC<{
   tone?: 'neutral' | 'violet' | 'confirmed' | 'unclear' | 'missing';
