@@ -216,7 +216,7 @@ button.app-bottom-item {
   border-left: 3px solid var(--orange);
   border-radius: 2px;
 
-  background: linear-gradient(90deg, rgba(255, 122, 69, 0.14), var(--surface));
+  background: linear-gradient(90deg, rgba(255, 122, 69, 0.14), rgba(245, 185, 66, 0.06) 35%, rgba(116, 116, 184, 0.08) 70%, var(--surface));
 
 }
 
