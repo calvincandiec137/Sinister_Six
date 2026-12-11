@@ -68,3 +68,24 @@ class ScopeFindingOut(_Strict):
 
 class ScopeGuardOutput(_Strict):
     findings: list[ScopeFindingOut]
+
+
+# BriefReady policy pipeline
+class BriefExtraction(_Strict):
+    pages_scope: str | None
+    features: str | None
+    content: str | None
+    deadline: str | None
+    definition_of_done: str | None
+    domain_hosting: str | None
+    integrations: str | None
+    references: str | None
+
+
+class PolicyDraftOutput(_Strict):
+    message: str = Field(min_length=1, max_length=8000)
+
+
+class GuardrailClassification(_Strict):
+    rule: Literal["credentials", "technology_choice", "repeated_question", "money", "commitments"] | None
+    reason: str

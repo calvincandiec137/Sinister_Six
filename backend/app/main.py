@@ -9,7 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from .config import BACKEND_DIR, get_settings
 from .errors import install_handlers
-from .routes import analyse, clarify, draft, meta, projects, scope
+from .routes import analyse, clarify, draft, meta, policy, projects, scope
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 
@@ -41,7 +41,7 @@ def create_app(*, migrate: bool = True) -> FastAPI:
     app.add_middleware(CORSMiddleware, allow_origins=get_settings().cors_origins, allow_credentials=False,
                        allow_methods=["GET", "POST", "PATCH", "PUT", "DELETE"], allow_headers=["Authorization", "Content-Type"])
     install_handlers(app)
-    for r in (meta, analyse, clarify, draft, scope, projects):
+    for r in (meta, analyse, clarify, draft, policy, scope, projects):
         app.include_router(r.router)
     return app
 

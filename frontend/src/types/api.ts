@@ -328,3 +328,100 @@ export interface ApiErrorBody {
   details?: unknown;
   retry_after_seconds?: number;
 }
+
+export type PolicyAutonomy = 'suggest_only' | 'send_after_approval' | 'auto_send_safe';
+export type PolicyRuleMode = 'block' | 'send_to_me';
+export type PolicyNonQuestionMode = PolicyRuleMode | 'allow';
+export type PolicyQuestionMode = 'always' | 'if_missing' | 'never';
+export type PolicyQuestionField =
+  | 'pages_scope'
+  | 'features'
+  | 'content'
+  | 'deadline'
+  | 'definition_of_done'
+  | 'domain_hosting'
+  | 'integrations'
+  | 'references'
+  | 'budget';
+
+export interface PolicyV4 {
+  version: number;
+  autonomy: PolicyAutonomy;
+  rules: {
+    money: PolicyRuleMode;
+    commitments: PolicyRuleMode;
+    non_question: PolicyNonQuestionMode;
+  };
+  question_bank: Record<PolicyQuestionField, PolicyQuestionMode>;
+  limits: {
+    questions_per_message: number;
+    followups_before_handback: number;
+    quiet_hours: { start: string; end: string; timezone: string };
+  };
+  channels: { gmail: boolean; whatsapp: boolean };
+  templates: { t_follow: string; t_thanks: string };
+}
+
+export interface PolicyResponse {
+  policy: PolicyV4;
+  legacy_daily_cap: number;
+}
+
+export interface PolicyHistoryVersion {
+  version: number;
+  summary: string;
+  created_at: string;
+  policy: Record<string, unknown>;
+  legacy_daily_cap: number;
+}
+
+export interface PolicyHistoryResponse {
+  versions: PolicyHistoryVersion[];
+}
+
+export interface LegacyPolicyHistoryInput {
+  version: number;
+  summary: string;
+  policy: Record<string, unknown>;
+}
+
+export interface PolicyTestRequest {
+  channel: ChannelId;
+  message: string;
+  policy?: PolicyV4;
+  thread?: { from: 'client' | 'freelancer'; text: string }[];
+}
+
+export interface PolicyTestResult {
+  verdict: 'pass' | 'blocked' | 'needs_approval';
+  rule: string | null;
+  reason: string;
+  suggested_rewrite: string | null;
+}
+
+export interface PolicyAgentDraftRequest {
+  channel: ChannelId;
+  client: { id: string; timezone?: string; technical?: boolean };
+  thread: { from: 'client' | 'freelancer'; text: string }[];
+  messages_sent_today?: number;
+  followups_sent?: number;
+  last_client_reply_at?: string | null;
+  last_outbound_at?: string | null;
+  now?: string | null;
+}
+
+export interface PolicyAgentDraftResponse {
+  brief: Record<PolicyQuestionField, string | null>;
+  completeness: { filled: number; total: number };
+  draft: string;
+  questions_asked: PolicyQuestionField[];
+  status:
+    | 'awaiting_approval'
+    | 'sent'
+    | 'held_quiet_hours'
+    | 'held_rate_limit'
+    | 'handed_back'
+    | 'complete'
+    | 'needs_approval';
+  send_after: string | null;
+}
