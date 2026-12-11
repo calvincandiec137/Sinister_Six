@@ -1,50 +1,75 @@
-import React from 'react';
-import { BrowserRouter, Navigate, Outlet, Route, Routes } from 'react-router-dom';
-import { DemoProvider } from './store/demoStore';
-import { AccountProvider } from './store/account';
-import { AppShell } from './components/AppShell';
-import { RequireAccount } from './components/RequireAccount';
-import { LandingPage } from './screens/landing/LandingPage';
-import { NewBriefScreen } from './screens/NewBriefScreen';
-import { DashboardScreen } from './screens/DashboardScreen';
-import { ProjectScreen } from './screens/project/ProjectScreen';
-import { InboxScreen } from './screens/InboxScreen';
-import { ClientsScreen } from './screens/ClientsScreen';
-import { PolicyScreen } from './screens/PolicyScreen';
-import { SecurityScreen } from './screens/SecurityScreen';
+import React, { useEffect } from 'react';
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { SignInModal } from './components/SignInModal';
+import { ClientsPage } from './pages/ClientsPage';
+import { ConnectionsPage } from './pages/ConnectionsPage';
+import { DashboardPage } from './pages/DashboardPage';
+import { HomePage } from './pages/HomePage';
+import { InboxPage } from './pages/InboxPage';
+import { LandingPage } from './pages/LandingPage';
+import { PolicyPage } from './pages/PolicyPage';
+import { ProjectAskPage } from './pages/ProjectAskPage';
+import { ProjectBriefPage } from './pages/ProjectBriefPage';
+import { ProjectRepliesPage } from './pages/ProjectRepliesPage';
+import { ProjectReviewPage } from './pages/ProjectReviewPage';
+import { ProjectScopePage } from './pages/ProjectScopePage';
+import { AppProvider, useApp } from './store/appStore';
 
-const Shell: React.FC = () => (
-  <AppShell>
-    <Outlet />
-  </AppShell>
-);
+const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { currentUser, openSignIn } = useApp();
+  const location = useLocation();
 
-const guard = (what: string, el: React.ReactNode) => <RequireAccount what={what}>{el}</RequireAccount>;
+  useEffect(() => {
+    if (!currentUser) {
+      openSignIn(true, { type: 'navigate', route: location.pathname + location.search });
+    }
+  }, [currentUser, location.pathname, location.search, openSignIn]);
 
-export const App: React.FC = () => (
-  <BrowserRouter>
-    <DemoProvider>
-      <AccountProvider>
+  if (!currentUser) {
+    return <LandingPage />;
+  }
+  return <>{children}</>;
+};
+
+const RootRoute: React.FC = () => {
+  const { currentUser } = useApp();
+  return currentUser ? <HomePage /> : <LandingPage />;
+};
+
+const ToastHost: React.FC = () => {
+  const { toast } = useApp();
+  if (!toast) return null;
+  return (
+    <div className="toast" role="status" aria-live="polite">
+      {toast}
+    </div>
+  );
+};
+
+export const App: React.FC = () => {
+  return (
+    <BrowserRouter>
+      <AppProvider>
         <Routes>
-          {/* The landing page is a standalone single page: no sidebar. */}
-          <Route path="/" element={<LandingPage />} />
-          <Route element={<Shell />}>
-            <Route path="/new" element={<NewBriefScreen />} />
-            <Route path="/projects/:projectId" element={<ProjectScreen />} />
-            <Route path="/dashboard" element={guard('the dashboard', <DashboardScreen />)} />
-            <Route path="/inbox" element={guard('the inbox', <InboxScreen />)} />
-            <Route path="/inbox/:threadId" element={guard('the inbox', <InboxScreen />)} />
-            <Route path="/clients" element={guard('clients', <ClientsScreen />)} />
-            <Route path="/clients/:clientId" element={guard('clients', <ClientsScreen />)} />
-            <Route path="/policy" element={guard('policy and guardrails', <PolicyScreen />)} />
-            <Route path="/security" element={guard('connections and security', <SecurityScreen />)} />
-          </Route>
-          <Route path="/review/*" element={<Navigate to="/new" replace />} />
+          <Route path="/" element={<RootRoute />} />
+          <Route path="/project/:id/review" element={<ProjectReviewPage />} />
+          <Route path="/project/:id/ask" element={<ProtectedRoute><ProjectAskPage /></ProtectedRoute>} />
+          <Route path="/project/:id/replies" element={<ProtectedRoute><ProjectRepliesPage /></ProtectedRoute>} />
+          <Route path="/project/:id/scope" element={<ProtectedRoute><ProjectScopePage /></ProtectedRoute>} />
+          <Route path="/project/:id/brief" element={<ProtectedRoute><ProjectBriefPage /></ProtectedRoute>} />
+          <Route path="/project/none" element={<ProtectedRoute><ProjectReviewPage /></ProtectedRoute>} />
+          <Route path="/inbox" element={<ProtectedRoute><InboxPage /></ProtectedRoute>} />
+          <Route path="/clients" element={<ProtectedRoute><ClientsPage /></ProtectedRoute>} />
+          <Route path="/dashboard" element={<ProtectedRoute><DashboardPage /></ProtectedRoute>} />
+          <Route path="/policy" element={<ProtectedRoute><PolicyPage /></ProtectedRoute>} />
+          <Route path="/connections" element={<ProtectedRoute><ConnectionsPage /></ProtectedRoute>} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
-      </AccountProvider>
-    </DemoProvider>
-  </BrowserRouter>
-);
+        <SignInModal />
+        <ToastHost />
+      </AppProvider>
+    </BrowserRouter>
+  );
+};
 
 export default App;

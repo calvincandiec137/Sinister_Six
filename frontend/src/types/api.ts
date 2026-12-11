@@ -1,17 +1,14 @@
-// Types mirroring the backend API contract (backend/app/schemas/api.py). See docs/api-contract.md.
-
-export type Status = 'confirmed' | 'unclear' | 'missing' | 'not_applicable';
-export type Priority = 'critical' | 'important' | 'optional';
-export type ChannelId = 'whatsapp' | 'gmail';
+export type Status = 'missing' | 'unclear' | 'confirmed' | 'not_applicable';
+export type Channel = 'whatsapp' | 'gmail';
 
 export interface Flag {
-  kind: 'vague' | 'hedge' | 'conflict';
+  kind: string;
   text: string;
   start: number;
   end: number;
 }
 
-export interface Decision {
+export interface DecisionOut {
   decision_id: string;
   kind: 'canonical' | 'template' | 'custom';
   source: string;
@@ -27,12 +24,12 @@ export interface Decision {
   source_message_id: number | null;
   reason: string;
   flags: Flag[];
-  origin: 'none' | 'request' | 'reply' | 'edit' | 'scope';
+  origin: string;
   edited: boolean;
-  gate: 'quote' | 'build' | 'neither';
-  gate_state: 'passing' | 'warning' | 'blocking';
+  gate: string;
+  gate_state: string;
   weight: number;
-  priority: Priority;
+  priority: string;
   blocking: boolean;
   applicable: boolean;
   removed: boolean;
@@ -42,29 +39,29 @@ export interface Decision {
   confirmed_at: string | null;
 }
 
-export interface Readiness {
+export interface ReadinessOut {
   ready_to_quote: boolean;
   ready_to_build: boolean;
   blocking_quote_ids: string[];
   blocking_build_ids: string[];
-  counts: { confirmed: number; unclear: number; missing: number; not_applicable: number };
+  counts: Record<string, number>;
 }
 
-export interface MissingItem {
+export interface MissingItemOut {
   requirement_id: string;
   label: string;
   description: string;
   category: string;
   status: Status;
-  priority: Priority;
-  source: 'Canonical Decision' | 'Project Template' | 'User Added' | 'AI Suggested';
+  priority: 'critical' | 'important' | 'optional';
+  source: string;
   applicable: boolean;
   blocking: boolean;
   suggested_question: string | null;
   evidence_quote: string | null;
 }
 
-export interface Question {
+export interface QuestionOut {
   id: number;
   n: number;
   text: string;
@@ -73,44 +70,44 @@ export interface Question {
   options: string[];
   selected: boolean;
   edited: boolean;
-  source: 'bank' | 'template' | 'scope' | 'custom';
+  source: string;
   score: number;
   stale: boolean;
 }
 
-export interface QuestionRound {
+export interface RoundOut {
   id: number;
-  status: 'draft' | 'sent' | 'superseded';
+  status: string;
   created_at: string;
   sent_at: string | null;
-  questions: Question[];
+  questions: QuestionOut[];
 }
 
-export interface ProjectMessage {
+export interface MessageOut {
   id: number;
-  kind: 'request' | 'reply' | 'later' | 'outbound';
+  kind: string;
   masked_text: string;
   raw_text: string;
   mask_map: Record<string, string>;
   created_at: string;
 }
 
-export interface Proposal {
+export interface ProposalOut {
   id: number;
   message_id: number;
   decision_id: string;
   quote: string | null;
   start: number | null;
   end: number | null;
-  proposed_status: 'confirmed' | 'unclear';
+  proposed_status: string;
   reason: string;
   question_n: number | null;
-  state: 'pending' | 'applied' | 'rejected' | 'unresolved';
-  source: 'ai' | 'rule';
+  state: string;
+  source: string;
   created_at: string;
 }
 
-export interface Finding {
+export interface FindingOut {
   id: number;
   message_id: number;
   kind: 'new' | 'changed' | 'contradiction' | 'excluded';
@@ -122,37 +119,29 @@ export interface Finding {
   severity: 'high' | 'medium' | 'low';
   hedged: boolean;
   explanation: string;
-  source: 'rule' | 'ai' | 'reply';
-  status: 'open' | 'asked' | 'added' | 'ignored';
+  source: string;
+  status: string;
   exclusion_id: number | null;
   created_at: string;
   action_at: string | null;
-  project_id?: number;
-  project_name?: string;
 }
 
-export interface Exclusion {
+export interface ExclusionOut {
   id: number;
   text: string;
-  source: 'user' | 'suggested_default';
+  source: string;
 }
 
-export interface PolicyVerdict {
-  allowed: boolean;
-  results: { rule: string; pass: boolean; reason: string }[];
-  unchecked_lines?: string[];
-}
-
-export interface Approval {
-  id: number;
+export interface ApprovalOut {
+  id: intOrNumber;
   project_id: number;
   draft_id: number | null;
-  channel: ChannelId;
+  channel: string;
   subject: string | null;
   tone: string;
   final_text: string;
   edited: boolean;
-  policy: PolicyVerdict;
+  policy: Record<string, unknown>;
   status: 'pending' | 'approved' | 'rejected' | 'sent_manually';
   created_at: string;
   decided_at: string | null;
@@ -160,90 +149,99 @@ export interface Approval {
   client_name?: string | null;
 }
 
+type intOrNumber = number;
+
+export interface ProjectInfo {
+  id: number;
+  name: string;
+  channel: Channel;
+  thread_subject: string | null;
+  signature: string | null;
+  project_type: string | null;
+  project_type_label: string | null;
+  suggested_project_type: string | null;
+  suggested_project_type_label: string | null;
+  status_label: string;
+  brief_version: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AnalysisInfo {
+  status: string;
+  mode: string | null;
+  error: string | null;
+  injection_suspected: boolean;
+  vague_terms: Array<Record<string, unknown>>;
+  verification: Record<string, unknown>;
+}
+
 export interface Workspace {
-  project: {
-    id: number;
-    name: string;
-    channel: ChannelId;
-    thread_subject: string | null;
-    signature: string | null;
-    project_type: string | null;
-    project_type_label: string | null;
-    suggested_project_type: string | null;
-    suggested_project_type_label: string | null;
-    status_label: string;
-    brief_version: number;
-    created_at: string;
-    updated_at: string;
-  };
-  client: { id: number; name: string; business: string };
-  analysis: {
-    status: 'pending' | 'done' | 'failed';
-    mode: 'ai' | 'rules_only' | null;
-    error: string | null;
-    injection_suspected: boolean;
-    vague_terms: { text: string; start: number; end: number }[];
-    verification: {
-      quotes_proposed?: number; quotes_verified?: number; quotes_failed?: number; repaired?: boolean;
-      project_type_source?: 'ai' | 'rule' | 'rule_fallback' | null; project_type_quote?: string | null;
-    };
-  };
-  messages: ProjectMessage[];
-  decisions: Decision[];
-  readiness: Readiness;
-  missing: MissingItem[];
-  question_round: QuestionRound | null;
-  proposals: Proposal[];
-  findings: Finding[];
-  exclusions: Exclusion[];
-  approvals: Approval[];
+  project: ProjectInfo;
+  client: { id?: number; name: string; business: string; [k: string]: unknown };
+  analysis: AnalysisInfo;
+  messages: MessageOut[];
+  decisions: DecisionOut[];
+  readiness: ReadinessOut;
+  missing: MissingItemOut[];
+  question_round: RoundOut | null;
+  proposals: ProposalOut[];
+  findings: FindingOut[];
+  exclusions: ExclusionOut[];
+  approvals: ApprovalOut[];
 }
 
 export interface DraftVariant {
-  tone: 'short' | 'friendly' | 'formal' | 'plain';
+  tone: string;
   source: 'ai' | 'template';
   subject: string | null;
   greeting: string;
   intro: string;
   closing: string;
   body: string;
-  verdict: PolicyVerdict;
+  verdict: { allowed?: boolean; violations?: Array<{ rule: string; label?: string; detail?: string }>; [k: string]: unknown };
 }
 
 export interface DraftResponse {
   draft_id: number;
   mode: 'ai' | 'template';
-  channel: ChannelId;
+  channel: Channel;
   subject: string | null;
   variants: DraftVariant[];
-  dropped: { tone: string; errors: string[] }[];
+  dropped: Array<Record<string, unknown>>;
   ai_error: string | null;
   fallback_copy_status: string;
-  questions: { id: number; text: string }[];
+  questions: Array<Record<string, unknown>>;
   placeholders: Record<string, string>;
 }
 
-export interface Brief {
+export interface ClarifyResponse {
+  message_id: number;
+  mode: string;
+  verification: Record<string, unknown>;
+  unanswered: string[];
+  workspace: Workspace;
+}
+
+export interface ScopeCheckResponse {
+  message_id: number;
+  semantic: Record<string, unknown>;
+  finding_ids: number[];
+  workspace: Workspace;
+}
+
+export interface BriefOut {
   summary: string;
   project_type: string | null;
   version: number;
-  confirmed: BriefRow[];
-  deliverables: BriefRow[];
-  constraints: BriefRow[];
-  responsibilities: BriefRow[];
-  missing: { decision_id: string; label: string; status: Status; priority: Priority }[];
-  exclusions: Exclusion[];
+  confirmed: Array<Record<string, unknown>>;
+  deliverables: Array<Record<string, unknown>>;
+  constraints: Array<Record<string, unknown>>;
+  responsibilities: Array<Record<string, unknown>>;
+  missing: Array<Record<string, unknown>>;
+  exclusions: ExclusionOut[];
   definition_of_done: string;
   markdown: string;
-}
-
-export interface BriefRow {
-  decision_id: string;
-  label: string;
-  value: string;
-  status: Status;
-  quote: string | null;
-  edited: boolean;
 }
 
 export interface TimelineEvent {
@@ -255,54 +253,8 @@ export interface TimelineEvent {
   created_at: string;
 }
 
-export interface DashboardProject {
-  id: number;
-  name: string;
-  client_name: string;
-  business: string;
-  channel: ChannelId;
-  status_label: string;
-  analysis_mode: 'ai' | 'rules_only' | null;
-  counts: Readiness['counts'];
-  ready_to_quote: boolean;
-  ready_to_build: boolean;
-  missing_critical: number;
-  pending_proposals: number;
-  pending_approvals: number;
-  open_findings: number;
-  updated_at: string;
-}
-
-export interface Dashboard {
-  totals: { projects: number; pending_clarifications: number; missing_critical: number; pending_approvals: number; open_findings: number };
-  projects: DashboardProject[];
-  recent_findings: Finding[];
-  approvals: Approval[];
-}
-
-export interface Registry {
-  decisions: { id: string; label: string; description: string; gate: string; weight: number }[];
-  project_types: { id: string; label: string; items: string[] }[];
+export interface RegistryResponse {
+  decisions: Array<{ id: string; label: string; description: string; gate: string; weight: number }>;
+  project_types: Array<{ id: string; label: string; items: string[] }>;
   suggested_exclusions: string[];
-  suggested_exclusions_status: string;
-}
-
-export interface Health {
-  ok: boolean;
-  database: string;
-  ai: {
-    mode: 'ai' | 'rules_only';
-    provider: string | null;
-    model: string | null;
-    output_mode?: string | null;
-    reason: string | null;
-    last_error?: string | null;
-  };
-}
-
-export interface ApiErrorBody {
-  code: string;
-  message: string;
-  details?: unknown;
-  retry_after_seconds?: number;
 }
