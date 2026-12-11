@@ -376,3 +376,37 @@ class TimelineEvent(Resp):
     summary: str
     data: dict[str, Any]
     created_at: str
+
+
+class ProjectDeleteOut(Resp):
+    deleted: bool
+    project_id: int
+
+
+class QuoteRequest(Req):
+    quoted_amount: str | None = Field(default=None, max_length=200)
+    validity_days: int = Field(default=14, ge=1, le=180)
+    payment_terms: str | None = Field(default=None, max_length=500)
+    notes: str | None = Field(default=None, max_length=2000)
+
+
+class QuoteOut(Resp):
+    project_id: int
+    project_name: str
+    client_name: str
+    business: str
+    brief_version: int
+    ready_to_quote: bool
+    generated_at: str
+    valid_until: str
+    quoted_amount: str
+    timeline_target: str
+    payment_terms: str
+    deliverables: list[dict[str, Any]]
+    constraints: list[dict[str, Any]]
+    responsibilities: list[dict[str, Any]]
+    exclusions: list[ExclusionOut]
+    open_items: list[dict[str, Any]]
+    definition_of_done: str
+    markdown: str
+    html: str

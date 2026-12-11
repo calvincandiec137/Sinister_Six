@@ -1,6 +1,6 @@
 // Real API client. All state-changing operations go through the backend; nothing is mocked.
 import type {
-  ApiErrorBody, Approval, Brief, ChannelId, Dashboard, DraftResponse, Health, MissingItem, Registry,
+  ApiErrorBody, Approval, Brief, ChannelId, Dashboard, DraftResponse, Health, MissingItem, QuoteProposal, Registry,
   Status, TimelineEvent, Workspace,
 } from '../types/api';
 
@@ -124,5 +124,11 @@ export const api = {
     request<Workspace>('PATCH', `/api/projects/${id}/exclusions/${exclusionId}`, { text }),
   deleteExclusion: (id: number, exclusionId: number) =>
     request<Workspace>('DELETE', `/api/projects/${id}/exclusions/${exclusionId}`),
+  generateQuote: (
+    id: number,
+    body: { quoted_amount?: string; validity_days?: number; payment_terms?: string; notes?: string } = {}
+  ) => request<QuoteProposal>('POST', `/api/projects/${id}/quote`, body),
+  deleteProject: (id: number) =>
+    request<{ deleted: boolean; project_id: number }>('DELETE', `/api/projects/${id}`),
   timeline: (id: number) => request<TimelineEvent[]>('GET', `/api/projects/${id}/timeline`),
 };

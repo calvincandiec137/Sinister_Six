@@ -255,6 +255,28 @@ export interface TimelineEvent {
   created_at: string;
 }
 
+export interface QuoteProposal {
+  project_id: number;
+  project_name: string;
+  client_name: string;
+  business: string;
+  brief_version: number;
+  ready_to_quote: boolean;
+  generated_at: string;
+  valid_until: string;
+  quoted_amount: string;
+  timeline_target: string;
+  payment_terms: string;
+  deliverables: BriefRow[];
+  constraints: BriefRow[];
+  responsibilities: BriefRow[];
+  exclusions: Exclusion[];
+  open_items: { decision_id: string; label: string; status: Status; priority: Priority }[];
+  definition_of_done: string;
+  markdown: string;
+  html: string;
+}
+
 export interface DashboardProject {
   id: number;
   name: string;

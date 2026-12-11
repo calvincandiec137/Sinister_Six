@@ -2,12 +2,15 @@
 timeline and dashboard."""
 from __future__ import annotations
 
-from sqlalchemy import select
+from datetime import datetime, timedelta, timezone
+import html as html_lib
+
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from ..engine.missing import compute_readiness, is_open
 from ..models import Approval, AuditEvent, Exclusion, Message, Project, ReplyProposal, ScopeFinding, User
-from .common import decisions_for, display_value, project_status_label, ser_approval, ser_finding
+from .common import audit, decisions_for, display_value, project_status_label, ser_approval, ser_finding
 
 TBC = "To be confirmed"
 GROUPS = {
@@ -88,3 +91,208 @@ def dashboard(db: Session, user: User) -> dict:
 
 def messages_of(db: Session, project: Project) -> list[Message]:
     return list(db.scalars(select(Message).where(Message.project_id == project.id)).all())
+
+
+def delete_project(db: Session, project: Project) -> int:
+    """Permanently delete a project and all cascaded workspace rows."""
+    pid = project.id
+    db.execute(delete(Project).where(Project.id == pid))
+    db.commit()
+    return pid
+
+
+def compose_quote(
+    db: Session,
+    user: User,
+    project: Project,
+    *,
+    quoted_amount: str | None = None,
+    validity_days: int = 14,
+    payment_terms: str | None = None,
+    notes: str | None = None,
+) -> dict:
+    """Generate a structured, evidence-backed scope & quote summary tied to the current brief_version."""
+    brief = compose_brief(db, project)
+    ds = [d for d in decisions_for(db, project) if not d.removed]
+    readiness = compute_readiness(ds)
+    by_key = {d.key: d for d in ds}
+
+    budget_dec = by_key.get("budget")
+    deadline_dec = by_key.get("deadline")
+    resolved_amount = (
+        (quoted_amount or "").strip()
+        or (display_value(budget_dec) if budget_dec and budget_dec.status == "confirmed" else "")
+        or TBC
+    )
+    timeline_target = (
+        display_value(deadline_dec) if deadline_dec and deadline_dec.status == "confirmed" else TBC
+    )
+    resolved_terms = (payment_terms or "").strip() or "50% upfront to start, 50% upon completion"
+    extra_notes = (notes or "").strip()
+
+    now = datetime.now(timezone.utc)
+    valid_until = now + timedelta(days=validity_days)
+    generated_str = now.strftime("%d %b %Y")
+    valid_str = valid_until.strftime("%d %b %Y")
+
+    # Confirmed items only for the formal deliverables/constraints/responsibilities summary
+    confirmed_deliv = [r for r in brief["deliverables"] if r["status"] == "confirmed"]
+    confirmed_const = [r for r in brief["constraints"] if r["status"] == "confirmed"]
+    confirmed_resp = [r for r in brief["responsibilities"] if r["status"] == "confirmed"]
+    exclusions = brief["exclusions"]
+    open_items = brief["missing"]
+    dod = brief["definition_of_done"]
+
+    md_lines = [
+        f"# Scope & Quote Proposal: {project.name}",
+        "",
+        f"**Client:** {project.client.name}" + (f" ({project.client.business})" if project.client.business else ""),
+        f"**Brief Version:** v{project.brief_version}",
+        f"**Generated:** {generated_str} · **Valid Until:** {valid_str}",
+        f"**Quoted Investment:** {resolved_amount}",
+        f"**Target Timeline:** {timeline_target}",
+        f"**Payment Terms:** {resolved_terms}",
+        "",
+    ]
+    if not readiness.ready_to_quote:
+        md_lines += [
+            "> **Note:** Some critical quoting decisions are still open and marked as To be confirmed below.",
+            "",
+        ]
+    for title, rows in (
+        ("Confirmed Deliverables", confirmed_deliv),
+        ("Confirmed Constraints", confirmed_const),
+        ("Responsibilities", confirmed_resp),
+    ):
+        md_lines.append(f"## {title}")
+        md_lines += [f"- **{r['label']}:** {r['value']}" for r in rows] or [f"- {TBC}"]
+        md_lines.append("")
+
+    md_lines += ["## Not Included (Out of Scope)"]
+    md_lines += [f"- {e['text']}" for e in exclusions] or ["- None explicitly listed"]
+    md_lines.append("")
+
+    if open_items:
+        md_lines += ["## Open Items (To Be Confirmed)"]
+        md_lines += [f"- {m['label']} ({m['status']}, {m['priority']})" for m in open_items]
+        md_lines.append("")
+
+    md_lines += ["## Definition of Done", dod, ""]
+    if extra_notes:
+        md_lines += ["## Notes", extra_notes, ""]
+
+    esc = html_lib.escape
+
+    def html_rows(rows: list[dict]) -> str:
+        if not rows:
+            return f'<tr><td colspan="2" class="muted">{esc(TBC)}</td></tr>'
+        return "".join(
+            f"<tr><th>{esc(str(r['label']))}</th><td>{esc(str(r['value']))}</td></tr>"
+            for r in rows
+        )
+
+    excl_html = (
+        "".join(f"<li>{esc(str(e['text']))}</li>" for e in exclusions)
+        if exclusions
+        else '<li class="muted">None explicitly listed</li>'
+    )
+    open_html = (
+        "".join(
+            f"<li><strong>{esc(str(m['label']))}</strong> — {esc(str(m['status']))} ({esc(str(m['priority']))})</li>"
+            for m in open_items
+        )
+        if open_items
+        else '<li class="muted">All scope decisions confirmed</li>'
+    )
+    notes_html = f'<section><h2>Notes</h2><p>{esc(extra_notes)}</p></section>' if extra_notes else ""
+    warn_html = (
+        '<div class="warn">Warning: Critical quoting items are still unconfirmed and listed under Open Items.</div>'
+        if not readiness.ready_to_quote
+        else ""
+    )
+
+    doc_html = f"""<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Proposal — {esc(project.name)} (Brief v{project.brief_version})</title>
+  <style>
+    body {{ font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #111827; max-width: 820px; margin: 40px auto; padding: 0 24px; line-height: 1.55; }}
+    header {{ border-bottom: 2px solid #111827; padding-bottom: 16px; margin-bottom: 24px; display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; }}
+    h1 {{ margin: 0; font-size: 26px; }}
+    .meta {{ font-size: 13px; color: #4b5563; margin-top: 4px; }}
+    .badge {{ display: inline-block; font-family: monospace; font-size: 12px; padding: 3px 8px; border: 1px solid #7474b8; color: #4a4a94; background: #f3f3fb; }}
+    .summary {{ display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 24px; }}
+    .box {{ border: 1px solid #d1d5db; padding: 12px 14px; background: #f9fafb; }}
+    .box span {{ display: block; font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: #6b7280; }}
+    .box strong {{ font-size: 15px; color: #111827; }}
+    .warn {{ border-left: 3px solid #d97706; background: #fffbeb; padding: 10px 14px; margin-bottom: 20px; font-size: 13.5px; }}
+    section {{ margin-bottom: 22px; }}
+    h2 {{ font-size: 14px; text-transform: uppercase; letter-spacing: 0.06em; color: #374151; border-bottom: 1px solid #e5e7eb; padding-bottom: 4px; margin-bottom: 10px; }}
+    table {{ width: 100%; border-collapse: collapse; font-size: 14px; }}
+    th, td {{ text-align: left; padding: 8px 10px; border-bottom: 1px solid #e5e7eb; vertical-align: top; }}
+    th {{ width: 220px; color: #374151; font-weight: 600; }}
+    ul {{ margin: 0; padding-left: 20px; }}
+    li {{ margin-bottom: 4px; font-size: 14px; }}
+    .muted {{ color: #6b7280; }}
+    footer {{ margin-top: 36px; padding-top: 12px; border-top: 1px solid #e5e7eb; font-size: 12px; color: #6b7280; display: flex; justify-content: space-between; }}
+    @media print {{ body {{ margin: 0; }} }}
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>{esc(project.name)}</h1>
+      <div class="meta">Prepared for <strong>{esc(project.client.name)}</strong>{f" ({esc(project.client.business)})" if project.client.business else ""} · Generated {esc(generated_str)}</div>
+    </div>
+    <span class="badge">Brief v{project.brief_version} · Valid until {esc(valid_str)}</span>
+  </header>
+  {warn_html}
+  <div class="summary">
+    <div class="box"><span>Quoted Investment</span><strong>{esc(resolved_amount)}</strong></div>
+    <div class="box"><span>Target Timeline</span><strong>{esc(timeline_target)}</strong></div>
+    <div class="box"><span>Payment Terms</span><strong>{esc(resolved_terms)}</strong></div>
+  </div>
+  <section><h2>Deliverables</h2><table>{html_rows(confirmed_deliv)}</table></section>
+  <section><h2>Constraints</h2><table>{html_rows(confirmed_const)}</table></section>
+  <section><h2>Responsibilities</h2><table>{html_rows(confirmed_resp)}</table></section>
+  <section><h2>Not Included (Out of Scope)</h2><ul>{excl_html}</ul></section>
+  <section><h2>Open Items</h2><ul>{open_html}</ul></section>
+  <section><h2>Definition of Done</h2><p>{esc(dod)}</p></section>
+  {notes_html}
+  <footer><span>Evidence-backed proposal tied to Brief v{project.brief_version}</span><span>Generated with BriefReady</span></footer>
+</body>
+</html>"""
+
+    audit(
+        db,
+        project,
+        user,
+        "user",
+        "quote_generated",
+        f"Generated scope & quote proposal from brief v{project.brief_version}.",
+        {"brief_version": project.brief_version, "ready_to_quote": readiness.ready_to_quote, "quoted_amount": resolved_amount},
+    )
+    db.commit()
+
+    return {
+        "project_id": project.id,
+        "project_name": project.name,
+        "client_name": project.client.name,
+        "business": project.client.business,
+        "brief_version": project.brief_version,
+        "ready_to_quote": readiness.ready_to_quote,
+        "generated_at": generated_str,
+        "valid_until": valid_str,
+        "quoted_amount": resolved_amount,
+        "timeline_target": timeline_target,
+        "payment_terms": resolved_terms,
+        "deliverables": confirmed_deliv,
+        "constraints": confirmed_const,
+        "responsibilities": confirmed_resp,
+        "exclusions": exclusions,
+        "open_items": open_items,
+        "definition_of_done": dod,
+        "markdown": "\n".join(md_lines),
+        "html": doc_html,
+    }

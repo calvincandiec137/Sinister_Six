@@ -8,11 +8,11 @@ from ..db import get_db
 from ..engine.missing import missing_information
 from ..models import User
 from ..schemas.api import (
-    BriefOut, CustomQuestion, DecisionsPatch, MissingItemOut, ProjectPatch, QuestionsPut, RequirementCreate,
-    TimelineEvent, Workspace,
+    BriefOut, CustomQuestion, DecisionsPatch, MissingItemOut, ProjectDeleteOut, ProjectPatch, QuestionsPut,
+    QuoteOut, QuoteRequest, RequirementCreate, TimelineEvent, Workspace,
 )
 from ..services.analysis import add_custom_question, add_requirement, set_project_type, update_decisions, update_questions
-from ..services.brief import compose_brief, timeline
+from ..services.brief import compose_brief, compose_quote, delete_project, timeline
 from ..services.common import audit, decisions_for, get_project, regenerate_questions, workspace
 
 router = APIRouter(prefix="/api/projects", tags=["Projects, brief & requirements"])
@@ -98,3 +98,30 @@ def regen(project_id: int, db: Session = Depends(get_db), user: User = Depends(c
 @router.get("/{project_id}/timeline", response_model=list[TimelineEvent], summary="Chronological project history")
 def get_timeline(project_id: int, db: Session = Depends(get_db), user: User = Depends(current_user)):
     return timeline(db, get_project(db, user, project_id))
+
+
+@router.post("/{project_id}/quote", response_model=QuoteOut, summary="Generate a client-ready quote and scope proposal")
+def generate_quote(
+    project_id: int,
+    req: QuoteRequest | None = None,
+    db: Session = Depends(get_db),
+    user: User = Depends(current_user),
+):
+    project = get_project(db, user, project_id)
+    body = req or QuoteRequest()
+    return compose_quote(
+        db,
+        user,
+        project,
+        quoted_amount=body.quoted_amount,
+        validity_days=body.validity_days,
+        payment_terms=body.payment_terms,
+        notes=body.notes,
+    )
+
+
+@router.delete("/{project_id}", response_model=ProjectDeleteOut, summary="Delete a project permanently")
+def remove_project(project_id: int, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    project = get_project(db, user, project_id)
+    pid = delete_project(db, project)
+    return {"deleted": True, "project_id": pid}

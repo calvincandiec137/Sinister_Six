@@ -6,11 +6,13 @@ import { formatTime } from '../lib/text';
 import { ApprovalCard } from '../components/ApprovalCard';
 import { DashboardAnalytics } from '../components/DashboardAnalytics';
 import { useAccount } from '../store/account';
+import { useDemo } from '../store/demoStore';
 import { Badge, SeverityBadge } from '../components/Badge';
 import { Button } from '../components/Button';
 import { EmptyState } from '../components/EmptyState';
 import { ErrorBanner } from '../components/ErrorBanner';
 import { ArrowRightIcon, ChatIcon, MailIcon } from '../components/Icons';
+import { ConfirmModal } from '../components/Modal';
 import { PageHeader, ReadinessMeter, Skeleton } from '../components/Layout';
 
 interface NeedsItem {
@@ -60,8 +62,11 @@ function attention(p: DashboardProject): number {
 export const DashboardScreen: React.FC = () => {
   const navigate = useNavigate();
   const { kind } = useAccount();
+  const { dispatch, showToast } = useDemo();
   const [data, setData] = useState<Dashboard | null>(null);
   const [error, setError] = useState<Error | null>(null);
+  const [deleting, setDeleting] = useState<DashboardProject | null>(null);
+  const [deleteBusy, setDeleteBusy] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -71,6 +76,23 @@ export const DashboardScreen: React.FC = () => {
       setError(e as Error);
     }
   }, []);
+
+  const handleDelete = async () => {
+    if (!deleting) return;
+    setDeleteBusy(true);
+    try {
+      await api.deleteProject(deleting.id);
+      dispatch({ type: 'FORGET_PROJECT', projectId: deleting.id });
+      showToast(`Deleted "${deleting.name}"`);
+      setDeleting(null);
+      await load();
+    } catch (e) {
+      setError(e as Error);
+      setDeleting(null);
+    } finally {
+      setDeleteBusy(false);
+    }
+  };
 
   useEffect(() => { load(); }, [load]);
 
@@ -150,7 +172,10 @@ export const DashboardScreen: React.FC = () => {
                         {p.pending_proposals > 0 && <Badge tone="violet">{p.pending_proposals} reply</Badge>}
                         {p.open_findings > 0 && <Badge tone="unclear">{p.open_findings} scope</Badge>}
                       </div>
-                      <Button size="sm" onClick={() => navigate(next.to)}>{next.label}</Button>
+                      <div className="row-tight" style={{ justifyContent: 'flex-end' }}>
+                        <Button size="sm" onClick={() => navigate(next.to)}>{next.label}</Button>
+                        <Button size="sm" variant="danger" onClick={() => setDeleting(p)} aria-label={`Delete ${p.name}`}>Delete</Button>
+                      </div>
                     </div>
                   );
                 })}
@@ -212,6 +237,16 @@ export const DashboardScreen: React.FC = () => {
           )}
         </aside>
       </div>
+
+      <ConfirmModal
+        open={deleting !== null}
+        title={deleting ? `Delete "${deleting.name}"?` : 'Delete project?'}
+        message={deleting ? `This permanently removes ${deleting.name} (${deleting.client_name}) and all its messages, decisions, proposals, and approvals from the database.` : ''}
+        confirmLabel={deleteBusy ? 'Deleting…' : 'Delete project'}
+        danger={true}
+        onConfirm={handleDelete}
+        onCancel={() => { if (!deleteBusy) setDeleting(null); }}
+      />
     </div>
   );
 };
