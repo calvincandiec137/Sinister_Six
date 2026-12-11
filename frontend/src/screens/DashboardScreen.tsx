@@ -95,6 +95,13 @@ export const DashboardScreen: React.FC = () => {
         subtitle={t ? summary : 'Loading…'}
         actions={<Button variant="primary" onClick={() => navigate('/new')}>New brief <ArrowRightIcon /></Button>}
       />
+      <div className="dash-spotlight" role="region" aria-label="Workspace overview">
+        <span className="dash-spotlight-dot" aria-hidden="true" />
+        <p className="dash-spotlight-text">
+          <strong>Manage all your clients in one place</strong>
+          <span className="muted"> — track brief clarity, client replies, approval queues, and scope changes across every active project.</span>
+        </p>
+      </div>
       <ErrorBanner error={error} action={<Button size="sm" onClick={load}>Retry</Button>} />
       {kind === 'guest' && (
         <p className="guest-note" role="note">Guest ID: Priya, Rohan and Neha are sample clients. Their messages were analysed on the server in rules-only mode.</p>
@@ -164,7 +171,10 @@ export const DashboardScreen: React.FC = () => {
             <h2 id="needs-h">Needs you</h2>
             {!data && !error && <Skeleton height={120} />}
             {data && needs.length === 0 && (
-              <p className="subtle" style={{ padding: '12px 0' }}>You’re clear. Nothing needs a decision right now.</p>
+              <div className="inspector-card">
+                <span className="strong" style={{ fontSize: 13.5 }}>All caught up</span>
+                <p className="subtle">Nothing needs your approval or review right now.</p>
+              </div>
             )}
             {needs.length > 0 && (
               <div className="ledger">

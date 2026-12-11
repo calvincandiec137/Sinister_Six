@@ -96,9 +96,11 @@ export const ScopeTab: React.FC = () => {
         )}
       </div>
 
-      <aside className="stack-3" aria-labelledby="excl-h">
-        <h2 id="excl-h">Not included</h2>
-        <p className="subtle">Requests for these are flagged as excluded work.</p>
+      <aside className="inspector-card" aria-labelledby="excl-h">
+        <div className="stack-1">
+          <h2 id="excl-h">Not included</h2>
+          <p className="subtle">Requests for these are flagged as excluded work.</p>
+        </div>
         <ExclusionsEditor />
       </aside>
 

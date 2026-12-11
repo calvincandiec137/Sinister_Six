@@ -87,55 +87,59 @@ export const BriefTab: React.FC = () => {
   );
 
   return (
-    <div className="reading stack-4">
-      <div className="row-between" style={{ position: 'sticky', top: 0, zIndex: 5, padding: '10px 0', background: 'var(--bg)', borderBottom: '1px solid var(--line)' }}>
-        <span className="subtle">Brief v{brief.version} · {brief.summary}</span>
-        <div className="row-tight">
-          <Button size="sm" onClick={async () => showToast((await copyText(brief.markdown)) ? 'Copied brief (Markdown)' : 'Copy failed. Use Download instead.')}>Copy Markdown</Button>
-          <Button size="sm" onClick={download}>Download .md</Button>
-          <Button size="sm" variant="ghost" onClick={() => goTab('history')}>Change history</Button>
-        </div>
-      </div>
-      <p className="subtle">
-        Only confirmed information appears as a value; everything else says “To be confirmed”. Every change is saved as a new brief
-        version on the server. This build has no screen for browsing those versions; the History tab lists every recorded change.
-      </p>
-
-      {section('Deliverables', brief.deliverables)}
-      {section('Constraints', brief.constraints)}
-      {section('Responsibilities', brief.responsibilities)}
-
-      <section className="stack-2" aria-label="Definition of done">
-        <h2 className="section-label" style={{ paddingTop: 'var(--sp-4)' }}>Definition of done</h2>
-        <p className={brief.definition_of_done === 'To be confirmed' ? 'subtle' : ''}>{brief.definition_of_done}</p>
-      </section>
-
-      <section className="stack-2" aria-label="Not included">
-        <h2 className="section-label" style={{ paddingTop: 'var(--sp-4)' }}>Not included</h2>
-        <ExclusionsEditor />
-      </section>
-
-      <section className="stack-2" aria-label="Still to confirm">
-        <h2 className="section-label" style={{ paddingTop: 'var(--sp-4)' }}>Still to confirm ({brief.missing.length})</h2>
-        {brief.missing.length === 0 ? <p className="subtle">Nothing.</p> : (
+    <div className="brief-layout">
+      <div className="br-card stack-4">
+        <div className="row-between" style={{ paddingBottom: 12, borderBottom: '1px solid var(--line)' }}>
+          <span className="subtle">Brief v{brief.version} · {brief.summary}</span>
           <div className="row-tight">
-            {brief.missing.map((m) => (
-              <Badge key={m.decision_id} tone={m.status === 'unclear' ? 'unclear' : 'missing'}>{m.label} · {m.priority}</Badge>
-            ))}
+            <Button size="sm" onClick={async () => showToast((await copyText(brief.markdown)) ? 'Copied brief (Markdown)' : 'Copy failed. Use Download instead.')}>Copy Markdown</Button>
+            <Button size="sm" onClick={download}>Download .md</Button>
+            <Button size="sm" variant="ghost" onClick={() => goTab('history')}>Change history</Button>
           </div>
-        )}
-      </section>
+        </div>
+        <p className="subtle">
+          Only confirmed information appears as a value; everything else says “To be confirmed”. Every change is saved as a new brief
+          version on the server.
+        </p>
 
-      <section className="stack-2" aria-label="Deliverables checklist">
-        <h2 className="section-label" style={{ paddingTop: 'var(--sp-4)' }}>Deliverables checklist</h2>
-        {brief.confirmed.length === 0 ? <p className="subtle">None confirmed yet.</p> : (
-          <ul className="check-list">
-            {brief.confirmed.map((r) => (
-              <li key={r.decision_id}><SlotGlyph status="confirmed" size="xs" /><span><strong className="strong">{r.label}:</strong> {r.value}</span></li>
-            ))}
-          </ul>
-        )}
-      </section>
+        {section('Deliverables', brief.deliverables)}
+        {section('Constraints', brief.constraints)}
+        {section('Responsibilities', brief.responsibilities)}
+
+        <section className="stack-2" aria-label="Definition of done">
+          <h2 className="section-label" style={{ paddingTop: 'var(--sp-3)' }}>Definition of done</h2>
+          <p className={brief.definition_of_done === 'To be confirmed' ? 'subtle' : ''}>{brief.definition_of_done}</p>
+        </section>
+
+        <section className="stack-2" aria-label="Not included">
+          <h2 className="section-label" style={{ paddingTop: 'var(--sp-3)' }}>Not included</h2>
+          <ExclusionsEditor />
+        </section>
+      </div>
+
+      <aside className="stack-4" aria-label="Brief summary">
+        <div className="inspector-card">
+          <span className="section-label">Still to confirm ({brief.missing.length})</span>
+          {brief.missing.length === 0 ? <p className="subtle">Nothing left open.</p> : (
+            <div className="row-tight">
+              {brief.missing.map((m) => (
+                <Badge key={m.decision_id} tone={m.status === 'unclear' ? 'unclear' : 'missing'}>{m.label} · {m.priority}</Badge>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="inspector-card">
+          <span className="section-label">Deliverables checklist ({brief.confirmed.length})</span>
+          {brief.confirmed.length === 0 ? <p className="subtle">None confirmed yet.</p> : (
+            <ul className="check-list">
+              {brief.confirmed.map((r) => (
+                <li key={r.decision_id}><SlotGlyph status="confirmed" size="xs" /><span><strong className="strong">{r.label}:</strong> {r.value}</span></li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </aside>
     </div>
   );
 };

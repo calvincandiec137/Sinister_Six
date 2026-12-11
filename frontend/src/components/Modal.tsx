@@ -1,4 +1,5 @@
 import React, { useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { Button } from './Button';
 import { CloseIcon } from './Icons';
 
@@ -50,7 +51,7 @@ export const Modal: React.FC<ModalProps> = ({ open, title, onClose, children, fo
 
   if (!open) return null;
 
-  return (
+  return createPortal(
     <div
       className="br-modal-backdrop"
       role="presentation"
@@ -74,7 +75,8 @@ export const Modal: React.FC<ModalProps> = ({ open, title, onClose, children, fo
         <div>{children}</div>
         {footer && <div className="row">{footer}</div>}
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };
 

@@ -2,7 +2,6 @@ import React, { useCallback, useState } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useDemo } from '../store/demoStore';
 import { useAccount } from '../store/account';
-import { useHealth } from '../api/useHealth';
 import { STRINGS } from '../copy/strings';
 import { Badge } from './Badge';
 import { Banner } from './Banner';
@@ -10,7 +9,7 @@ import { Button } from './Button';
 import { ConfirmModal, Modal } from './Modal';
 import {
   FolderIcon, GridIcon, HomeIcon, InboxIcon, LockIcon, MoonIcon, MoreIcon, UserIcon, PanelLeftIcon, PlugIcon, ResetIcon, ShieldIcon,
-  SparkIcon, SunIcon, UsersIcon,
+  SunIcon, UsersIcon,
 } from './Icons';
 import { ToastRegion } from './Toast';
 
@@ -34,32 +33,6 @@ function readCollapsed(): boolean {
     return false;
   }
 }
-
-/** Real AI status from GET /api/health. Never shows keys. `compact` = dot only (collapsed sidebar). */
-const AiStatus: React.FC<{ compact?: boolean }> = ({ compact = false }) => {
-  const { health, error } = useHealth();
-  const ai = health?.ai;
-  const lastErr = ai?.mode === 'ai' ? ai.last_error : null;
-  const dot = error ? 'err' : !ai ? '' : ai.mode === 'ai' ? (lastErr ? 'warn' : 'ok') : 'warn';
-  const title = error ? 'Server unreachable' : !ai ? 'Checking AI…' : ai.mode === 'ai' ? `AI · ${ai.provider === 'groq' ? 'Groq' : ai.provider}` : 'Rules-only mode';
-  const detail = error ? 'Start the backend on port 8000.' : !ai ? '' : ai.mode === 'ai' ? ai.model ?? '' : 'No AI key configured';
-
-  if (compact) {
-    return (
-      <div className="ai-chip ai-chip-compact" role="status" title={`${title}${detail ? ` — ${detail}` : ''}`}>
-        <span className={`status-dot ${dot}`} />
-        <span className="sr-only">{title}. {detail}</span>
-      </div>
-    );
-  }
-  return (
-    <div className="ai-chip" role="status" title={lastErr || ai?.reason || undefined}>
-      <span className="ai-chip-title"><span className={`status-dot ${dot}`} />{title}</span>
-      {detail && <span className={`subtle ${ai?.mode === 'ai' ? 'mono' : ''}`} style={{ fontSize: 11 }}>{detail}</span>}
-      {lastErr && <span className="subtle">Last AI call failed. See Connections.</span>}
-    </div>
-  );
-};
 
 export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { state, dispatch, storageBlocked, theme, setTheme, toasts, showToast } = useDemo();
@@ -106,8 +79,8 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
     { to: '/clients', label: 'Clients', icon: <UsersIcon />, match: (p) => p.startsWith('/clients'), demo: true, gated: true },
   ];
   const settings: NavItem[] = [
-    { to: '/policy', label: 'Policy and guardrails', icon: <ShieldIcon />, match: (p) => p.startsWith('/policy'), gated: true },
-    { to: '/security', label: 'Connections and security', icon: <PlugIcon />, match: (p) => p.startsWith('/security'), gated: true },
+    { to: '/policy', label: 'Policy & guardrails', icon: <ShieldIcon />, match: (p) => p.startsWith('/policy'), gated: true },
+    { to: '/security', label: 'Connections & security', icon: <PlugIcon />, match: (p) => p.startsWith('/security'), gated: true },
   ];
 
   const renderLink = (item: NavItem) => {
@@ -141,18 +114,19 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
     <div className="app-shell">
       <div className="app-body">
         <aside id="app-sidebar" className={`app-sidebar ${collapsed ? 'is-collapsed' : ''}`} aria-label="Primary navigation">
-          <div className="sidebar-top">
-            <div className="sidebar-head">
-              <NavLink to="/" className="app-wordmark" aria-label="BriefReady home" title={collapsed ? 'BriefReady' : undefined}>
-                <span className="brand-mark" aria-hidden="true"><i /><i /><i /><i /></span>
-                <span className="nav-text">{STRINGS.appName}</span>
-              </NavLink>
-              <button type="button" className="sidebar-toggle" onClick={toggleSidebar}
-                aria-controls="app-sidebar" aria-expanded={!collapsed}
-                aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}>
-                <PanelLeftIcon />
-              </button>
-            </div>
+          <div className="sidebar-head">
+            <NavLink to="/" className="app-wordmark" aria-label="BriefReady home" title={collapsed ? 'BriefReady' : undefined}>
+              <span className="brand-mark" aria-hidden="true"><i /><i /><i /><i /></span>
+              <span className="nav-text">{STRINGS.appName}</span>
+            </NavLink>
+            <button type="button" className="sidebar-toggle" onClick={toggleSidebar}
+              aria-controls="app-sidebar" aria-expanded={!collapsed}
+              aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}>
+              <PanelLeftIcon />
+            </button>
+          </div>
+
+          <div className="sidebar-scroll">
             <nav aria-label="Workspace">
               <div className="nav-section-label">Workspace</div>
               <div className="app-nav">{workspace.map(renderLink)}</div>
@@ -165,16 +139,15 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
 
           <div className="sidebar-foot">
             <div className={`account-chip ${collapsed ? 'is-compact' : ''}`}>
-              <span className="account-avatar" aria-hidden="true"><UserIcon size={14} /></span>
+              <span className="account-avatar" aria-hidden="true"><UserIcon size={13} /></span>
               <span className="nav-text stack-0">
-                <strong>{kind === 'guest' ? 'Guest ID' : kind === 'user' ? 'Signed in' : 'Not signed in'}</strong>
-                <span className="subtle">{locked ? 'Review, questions and replies' : 'Everything unlocked'}</span>
+                <strong>{kind === 'guest' ? 'Guest ID' : kind === 'user' ? 'Signed in' : 'Guest access'}</strong>
+                <span className="subtle">{locked ? 'Sign in for full access' : 'Unlocked'}</span>
               </span>
               {locked
                 ? <button type="button" className="account-action" onClick={() => promptSignIn()}>Sign in</button>
                 : <button type="button" className="account-action" onClick={signOut}>Sign out</button>}
             </div>
-            <AiStatus compact={collapsed} />
             <div className="sidebar-actions">
               <Button size="sm" variant="ghost" onClick={toggleTheme} aria-label={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
                 title={isDark ? 'Light theme' : 'Dark theme'}>
@@ -183,17 +156,13 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
               </Button>
               <Button size="sm" variant="ghost" onClick={() => setResetOpen(true)} aria-label="Reset demo data" title="Reset demo data">
                 <ResetIcon />
-                <span className="nav-text">Reset demo</span>
+                <span className="nav-text">Reset</span>
               </Button>
             </div>
           </div>
         </aside>
 
         <div className="app-column">
-          <div className="demo-top-strip" role="note">
-            <SparkIcon size={13} />
-            <span>{STRINGS.topStrip}</span>
-          </div>
           <main className="app-main" id="main">
             <div className="app-container stack-5">
               {state.killSwitch && (
@@ -227,7 +196,6 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
 
       <Modal open={moreOpen} title="More" onClose={() => setMoreOpen(false)}>
         <div className="stack-3">
-          <AiStatus />
           {[{ to: '/clients', label: 'Clients (demo)' }, ...settings].map((s) => (
             <Button key={s.to} onClick={() => { setMoreOpen(false); if (locked) promptSignIn(s.label.toLowerCase()); else navigate(s.to); }}>
               {locked && <LockIcon size={13} />}{s.label}

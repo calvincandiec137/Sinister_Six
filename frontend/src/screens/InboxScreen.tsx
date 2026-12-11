@@ -18,8 +18,9 @@ import { canonicalDecisions, canonicalProgress } from '../lib/readiness';
 import type { Workspace } from '../types/api';
 
 /** Context for the selected (simulated) thread. A linked project shows its REAL brief state. */
-const InboxContext: React.FC<{ name?: string; business?: string; projectId?: number }> = ({ name, business, projectId }) => {
+const InboxContext: React.FC<{ name?: string; business?: string; projectId?: number; channel?: Channel }> = ({ name, business, projectId, channel }) => {
   const navigate = useNavigate();
+  const { state } = useDemo();
   const [ws, setWs] = useState<Workspace | null>(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
@@ -31,27 +32,52 @@ const InboxContext: React.FC<{ name?: string; business?: string; projectId?: num
   if (!name) return null;
   const canon = ws ? canonicalDecisions(ws.decisions) : [];
   const cp = ws ? canonicalProgress(ws.decisions) : null;
+  const conn = channel ? state.connectors[channel] : undefined;
   return (
-    <aside className="inbox-context br-card br-card-sm stack-3" aria-label="Client context">
-      <div className="stack-1">
-        <span className="section-label">Client</span>
-        <strong className="strong">{name}</strong>
-        {business && <span className="subtle">{business}</span>}
-        <span><Badge tone="neutral">Simulated conversation</Badge></span>
+    <aside className="inbox-context stack-4" aria-label="Client context" style={{ position: 'sticky', top: 12 }}>
+      <div className="br-card br-card-sm stack-3">
+        <div className="stack-1">
+          <span className="section-label">Client</span>
+          <strong className="strong">{name}</strong>
+          {business && <span className="subtle">{business}</span>}
+          <span><Badge tone="neutral">Simulated conversation</Badge></span>
+        </div>
+        <div className="divider" />
+        {!projectId ? (
+          <p className="subtle">No brief yet. Analyse the latest client message to create one on the server.</p>
+        ) : failed ? (
+          <p className="subtle">The linked project could not be loaded.</p>
+        ) : !ws || !cp ? (
+          <Skeleton height={60} />
+        ) : (
+          <div className="stack-2">
+            <span className="section-label">Linked brief (real)</span>
+            <BriefMap items={canon.map((d) => ({ id: d.decision_id, label: d.label, status: d.status }))} size="sm" />
+            <span className="subtle">{cp.confirmed} of {cp.applicable} applicable decisions confirmed · {ws.project.status_label}</span>
+            <div><Button size="sm" onClick={() => navigate(`/projects/${projectId}`)}>Open project</Button></div>
+          </div>
+        )}
       </div>
-      <div className="divider" />
-      {!projectId ? (
-        <p className="subtle">No brief yet. Analyse the latest client message to create one on the server.</p>
-      ) : failed ? (
-        <p className="subtle">The linked project could not be loaded.</p>
-      ) : !ws || !cp ? (
-        <Skeleton height={60} />
-      ) : (
-        <div className="stack-2">
-          <span className="section-label">Linked brief (real)</span>
-          <BriefMap items={canon.map((d) => ({ id: d.decision_id, label: d.label, status: d.status }))} size="sm" />
-          <span className="subtle">{cp.confirmed} of {cp.applicable} applicable decisions confirmed · {ws.project.status_label}</span>
-          <div><Button size="sm" onClick={() => navigate(`/projects/${projectId}`)}>Open project</Button></div>
+
+      {conn && (
+        <div className="inspector-card">
+          <div className="row-between">
+            <span className="section-label">Channel guardrails</span>
+            <Badge tone={conn.connected && !state.killSwitch ? 'confirmed' : 'missing'}>
+              {state.killSwitch ? 'Paused' : conn.connected ? 'Active' : 'Offline'}
+            </Badge>
+          </div>
+          <div className="inspector-metrics">
+            <div className="inspector-metric">
+              <span className="m-label">Read</span>
+              <span className="m-val">{conn.tools.read_messages && state.policy.actions.read ? 'Allowed' : 'Blocked'}</span>
+            </div>
+            <div className="inspector-metric">
+              <span className="m-label">Send</span>
+              <span className="m-val">{conn.tools.send_message && state.policy.actions.send ? 'Manual' : 'Blocked'}</span>
+            </div>
+          </div>
+          <span className="subtle">Simulated channel. Nothing leaves BriefReady without your explicit confirmation.</span>
         </div>
       )}
     </aside>
@@ -364,7 +390,7 @@ export const InboxScreen: React.FC = () => {
             </Card>
           )}
         </div>
-        <InboxContext name={activeThread?.clientName} business={client?.business} projectId={existingProjectId} />
+        <InboxContext name={activeThread?.clientName} business={client?.business} projectId={existingProjectId} channel={activeThread?.channel} />
       </div>
 
       {activeThread && (

@@ -1,4 +1,5 @@
 import React, { useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import type { Workspace } from '../types/api';
 import { canonicalDecisions, canonicalProgress } from '../lib/readiness';
 import { highlight } from '../lib/text';
@@ -62,7 +63,7 @@ export const AnalysisReveal: React.FC<{
   const cp = ws ? canonicalProgress(ws.decisions) : null;
   const questions = ws?.question_round?.questions.filter((q) => q.selected).length ?? 0;
 
-  return (
+  return createPortal(
     <div className="reveal" role="dialog" aria-modal="true" aria-labelledby="reveal-title">
       <div className={`reveal-inner ${phase === 'done' ? 'is-done' : 'is-working'}`} data-animate="" ref={boxRef} tabIndex={-1}>
         <div className="stack-1">
@@ -111,6 +112,7 @@ export const AnalysisReveal: React.FC<{
           </Button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };

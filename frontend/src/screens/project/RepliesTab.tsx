@@ -36,93 +36,128 @@ export const RepliesTab: React.FC = () => {
   const byMessage = (id: number) => ws.proposals.filter((p) => p.message_id === id);
   const apply = (ids: number[]) => run('apply', async () => { update(await api.applyProposals(pid, ids)); showToast(`Applied ${ids.length} update${ids.length === 1 ? '' : 's'} to the brief`); });
 
+  const pendingTotal = ws.proposals.filter((p) => p.state === 'pending').length;
+  const appliedTotal = ws.proposals.filter((p) => p.state === 'applied').length;
+
   return (
-    <div className="stack-4">
-      <section className="br-card stack-3" aria-labelledby="reply-h">
-        <h2 id="reply-h">Paste the client’s reply</h2>
-        <p className="subtle">
-          Numbered answers are matched to the questions in the order they were sent. Nothing changes until you apply it.
-          {ws.question_round?.status !== 'sent' && ' (No question round is marked as sent yet; the latest round is used for numbering.)'}
-        </p>
-        <Textarea id="reply-text" label="Client reply" value={text} rows={5} onChange={(e) => { setText(e.target.value); setError(null); }} />
-        <ErrorBanner error={error} action={aiFailed ? <Button size="sm" onClick={() => analyse('rules_only')}>Use rules-only matching</Button> : undefined} />
-        {aiFailed && <p className="muted" style={{ fontSize: 13 }}>Your reply was saved and no decisions changed. Retry, or use rules-only matching.</p>}
-        <div className="row">
-          <Button variant={anyPending ? 'secondary' : 'primary'} disabled={!!busy || !text.trim()} onClick={() => analyse('auto')}>{busy === 'clarify' ? 'Analysing…' : 'Analyse reply'}</Button>
-          {isSalon && <Button size="sm" variant="ghost" onClick={() => setText(SALON_REPLY_RAW)}>Use sample reply</Button>}
-        </div>
-      </section>
+    <div className="replies-layout">
+      <div className="stack-4">
+        <section className="br-card stack-3" aria-labelledby="reply-h">
+          <h2 id="reply-h">Paste the client’s reply</h2>
+          <p className="subtle">
+            Numbered answers are matched to the questions in the order they were sent. Nothing changes until you apply it.
+            {ws.question_round?.status !== 'sent' && ' (No question round is marked as sent yet; the latest round is used for numbering.)'}
+          </p>
+          <Textarea id="reply-text" label="Client reply" value={text} rows={5} onChange={(e) => { setText(e.target.value); setError(null); }} />
+          <ErrorBanner error={error} action={aiFailed ? <Button size="sm" onClick={() => analyse('rules_only')}>Use rules-only matching</Button> : undefined} />
+          {aiFailed && <p className="muted" style={{ fontSize: 13 }}>Your reply was saved and no decisions changed. Retry, or use rules-only matching.</p>}
+          <div className="row">
+            <Button variant={anyPending ? 'secondary' : 'primary'} disabled={!!busy || !text.trim()} onClick={() => analyse('auto')}>{busy === 'clarify' ? 'Analysing…' : 'Analyse reply'}</Button>
+            {isSalon && <Button size="sm" variant="ghost" onClick={() => setText(SALON_REPLY_RAW)}>Use sample reply</Button>}
+          </div>
+        </section>
 
-      {unanswered && unanswered.length > 0 && (
-        <Banner tone="info">Still unresolved after this reply: {unanswered.map(label).join(', ')}.</Banner>
-      )}
+        {unanswered && unanswered.length > 0 && (
+          <Banner tone="info">Still unresolved after this reply: {unanswered.map(label).join(', ')}.</Banner>
+        )}
 
-      {replies.length === 0 && <p className="subtle">No replies yet. When the client answers, paste it above.</p>}
-      {replies.map((m) => {
-        const props = byMessage(m.id);
-        const pending = props.filter((p) => p.state === 'pending');
-        const unresolved = props.filter((p) => p.state === 'unresolved');
-        const done = props.filter((p) => p.state === 'applied' || p.state === 'rejected');
-        const scope = ws.findings.filter((f) => f.message_id === m.id);
-        const segs = highlight(m.masked_text, props.filter((p) => p.start !== null && p.state !== 'rejected')
-          .map((p) => ({ start: p.start!, end: p.end!, key: String(p.id), tone: p.proposed_status === 'confirmed' && p.state !== 'unresolved' ? 'confirmed' as const : 'unclear' as const })));
-        return (
-          <section key={m.id} className="stack-3" aria-label={`Reply from ${formatTime(m.created_at)}`}>
-            <div className="row-between">
-              <span className="section-label">Reply · {formatTime(m.created_at)}</span>
-              {pending.length > 1 && <Button variant="primary" size="sm" disabled={!!busy} onClick={() => apply(pending.map((p) => p.id))}>Apply all {pending.length}</Button>}
-            </div>
-            <div className="quote-box">
-              {segs.map((s, i) => s.key ? <mark key={i} className={`quote-mark ${s.tone === 'unclear' ? 'quote-mark-vague' : ''}`}>{s.text}</mark> : <React.Fragment key={i}>{s.text}</React.Fragment>)}
-            </div>
-
-            {pending.length > 0 && (
-              <div className="ledger">
-                <div className="ledger-group-head"><span>Proposed updates · nothing changes until you apply</span><span>{pending.length}</span></div>
-                {pending.map((p) => <ProposalRow key={p.id} p={p} onApply={() => apply([p.id])}
-                  onReject={() => run('reject', async () => { update(await api.rejectProposal(pid, p.id)); showToast('Proposal rejected'); })} busy={!!busy} />)}
+        {replies.length === 0 && (
+          <div className="inspector-card">
+            <span className="strong" style={{ fontSize: 13.5 }}>No replies yet</span>
+            <p className="subtle">When the client replies on WhatsApp or Gmail, paste their message above to map answers back to decisions.</p>
+          </div>
+        )}
+        {replies.map((m) => {
+          const props = byMessage(m.id);
+          const pending = props.filter((p) => p.state === 'pending');
+          const unresolved = props.filter((p) => p.state === 'unresolved');
+          const done = props.filter((p) => p.state === 'applied' || p.state === 'rejected');
+          const scope = ws.findings.filter((f) => f.message_id === m.id);
+          const segs = highlight(m.masked_text, props.filter((p) => p.start !== null && p.state !== 'rejected')
+            .map((p) => ({ start: p.start!, end: p.end!, key: String(p.id), tone: p.proposed_status === 'confirmed' && p.state !== 'unresolved' ? 'confirmed' as const : 'unclear' as const })));
+          return (
+            <section key={m.id} className="stack-3" aria-label={`Reply from ${formatTime(m.created_at)}`}>
+              <div className="row-between">
+                <span className="section-label">Reply · {formatTime(m.created_at)}</span>
+                {pending.length > 1 && <Button variant="primary" size="sm" disabled={!!busy} onClick={() => apply(pending.map((p) => p.id))}>Apply all {pending.length}</Button>}
               </div>
-            )}
+              <div className="quote-box">
+                {segs.map((s, i) => s.key ? <mark key={i} className={`quote-mark ${s.tone === 'unclear' ? 'quote-mark-vague' : ''}`}>{s.text}</mark> : <React.Fragment key={i}>{s.text}</React.Fragment>)}
+              </div>
 
-            {unresolved.length > 0 && (
-              <div className="ledger">
-                <div className="ledger-group-head"><span>Could not be interpreted safely · left open</span><span>{unresolved.length}</span></div>
-                {unresolved.map((p) => (
-                  <div key={p.id} className="proposal-row">
-                    <div className="stack-1" style={{ minWidth: 0 }}>
-                      <strong className="strong">{label(p.decision_id)}</strong>
-                      {p.quote && <span className="evidence tone-unclear">“{p.quote}”</span>}
-                      <span className="subtle">{p.reason} Edit it yourself in Review if you know the answer.</span>
+              {pending.length > 0 && (
+                <div className="ledger">
+                  <div className="ledger-group-head"><span>Proposed updates · nothing changes until you apply</span><span>{pending.length}</span></div>
+                  {pending.map((p) => <ProposalRow key={p.id} p={p} onApply={() => apply([p.id])}
+                    onReject={() => run('reject', async () => { update(await api.rejectProposal(pid, p.id)); showToast('Proposal rejected'); })} busy={!!busy} />)}
+                </div>
+              )}
+
+              {unresolved.length > 0 && (
+                <div className="ledger">
+                  <div className="ledger-group-head"><span>Could not be interpreted safely · left open</span><span>{unresolved.length}</span></div>
+                  {unresolved.map((p) => (
+                    <div key={p.id} className="proposal-row">
+                      <div className="stack-1" style={{ minWidth: 0 }}>
+                        <strong className="strong">{label(p.decision_id)}</strong>
+                        {p.quote && <span className="evidence tone-unclear">“{p.quote}”</span>}
+                        <span className="subtle">{p.reason} Edit it yourself in Review if you know the answer.</span>
+                      </div>
+                      <Badge tone="unclear">Unresolved</Badge>
+                      <span />
                     </div>
-                    <Badge tone="unclear">Unresolved</Badge>
-                    <span />
-                  </div>
-                ))}
-              </div>
-            )}
+                  ))}
+                </div>
+              )}
 
-            {scope.length > 0 && (
-              <>
-                <span className="section-label">Tentative or new requests (sent to Scope)</span>
-                {scope.map((f) => (
-                  <div key={f.id} className="row-between">
-                    <span className="mono">“{f.quote}”</span>
-                    <div className="row"><SeverityBadge severity={f.severity} /><Badge tone="neutral">{f.status}</Badge>
-                      <Button size="sm" variant="ghost" onClick={() => goTab('scope')}>Review in Scope</Button></div>
-                  </div>
-                ))}
-              </>
-            )}
+              {scope.length > 0 && (
+                <>
+                  <span className="section-label">Tentative or new requests (sent to Scope)</span>
+                  {scope.map((f) => (
+                    <div key={f.id} className="row-between">
+                      <span className="mono">“{f.quote}”</span>
+                      <div className="row"><SeverityBadge severity={f.severity} /><Badge tone="neutral">{f.status}</Badge>
+                        <Button size="sm" variant="ghost" onClick={() => goTab('scope')}>Review in Scope</Button></div>
+                    </div>
+                  ))}
+                </>
+              )}
 
-            {done.length > 0 && (
-              <details>
-                <summary style={{ cursor: 'pointer' }}>{done.length} reviewed</summary>
-                {done.map((p) => <p key={p.id} style={{ fontSize: 14 }}>{label(p.decision_id)}: {p.state} — <span className="mono">{p.quote}</span></p>)}
-              </details>
-            )}
-          </section>
-        );
-      })}
+              {done.length > 0 && (
+                <details>
+                  <summary style={{ cursor: 'pointer' }}>{done.length} reviewed</summary>
+                  {done.map((p) => <p key={p.id} style={{ fontSize: 14 }}>{label(p.decision_id)}: {p.state} — <span className="mono">{p.quote}</span></p>)}
+                </details>
+              )}
+            </section>
+          );
+        })}
+      </div>
+
+      <aside className="stack-4" aria-label="Reply summary">
+        <div className="inspector-card">
+          <span className="section-label">Reply status</span>
+          <div className="inspector-metrics">
+            <div className="inspector-metric">
+              <span className="m-label">Replies</span>
+              <span className="m-val">{replies.length}</span>
+            </div>
+            <div className="inspector-metric">
+              <span className="m-label">Pending updates</span>
+              <span className="m-val">{pendingTotal}</span>
+            </div>
+            <div className="inspector-metric">
+              <span className="m-label">Applied</span>
+              <span className="m-val">{appliedTotal}</span>
+            </div>
+            <div className="inspector-metric">
+              <span className="m-label">Question round</span>
+              <span className="m-val">{ws.question_round?.status ?? 'None'}</span>
+            </div>
+          </div>
+          <span className="subtle">Proposed updates require your explicit approval before modifying confirmed brief values.</span>
+        </div>
+      </aside>
     </div>
   );
 };

@@ -15,6 +15,8 @@ import { DecisionDetail } from './DecisionCard';
 import { ChecklistSection } from './RequirementsTab';
 import { useProject } from './context';
 
+type FilterMode = 'all' | 'open' | Status;
+
 const GROUPS: { status: Status; title: string; hint: string }[] = [
   { status: 'unclear', title: 'Unclear', hint: 'Mentioned, but vague or tentative' },
   { status: 'missing', title: 'Missing', hint: 'Not stated by the client' },
@@ -22,7 +24,7 @@ const GROUPS: { status: Status; title: string; hint: string }[] = [
   { status: 'not_applicable', title: 'Not applicable', hint: 'Marked not applicable' },
 ];
 
-/** Review = original request + decision ledger + project checklist (former Overview + Requirements). */
+/** Review = sticky evidence inspector + filterable 12-decision ledger + project checklist. */
 export const ReviewTab: React.FC = () => {
   const { ws, update, goTab, label } = useProject();
   const { showToast } = useDemo();
@@ -31,6 +33,7 @@ export const ReviewTab: React.FC = () => {
   const [openId, setOpenId] = useState<string | null>(null);
   const [showOriginal, setShowOriginal] = useState(false);
   const [pane, setPane] = useState<'message' | 'decisions'>('decisions');
+  const [filter, setFilter] = useState<FilterMode>('all');
   const req = ws.messages.find((m) => m.kind === 'request');
   const canonical = canonicalDecisions(ws.decisions);
 
@@ -46,11 +49,27 @@ export const ReviewTab: React.FC = () => {
   const select = (key: string) => {
     setSelected(key);
     setOpenId(key);
+    setFilter('all');
     setPane('decisions');
     window.requestAnimationFrame(() => document.getElementById(`row-${key}`)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }));
   };
 
   const v = ws.analysis.verification;
+  const maskCount = req ? Object.keys(req.mask_map).length : 0;
+
+  const counts = useMemo(() => ({
+    all: canonical.length,
+    open: canonical.filter((d) => d.status === 'unclear' || d.status === 'missing').length,
+    unclear: canonical.filter((d) => d.status === 'unclear').length,
+    missing: canonical.filter((d) => d.status === 'missing').length,
+    confirmed: canonical.filter((d) => d.status === 'confirmed').length,
+  }), [canonical]);
+
+  const visibleGroups = useMemo(() => {
+    if (filter === 'all') return GROUPS;
+    if (filter === 'open') return GROUPS.filter((g) => g.status === 'unclear' || g.status === 'missing');
+    return GROUPS.filter((g) => g.status === filter);
+  }, [filter]);
 
   return (
     <div className="stack-4">
@@ -83,69 +102,111 @@ export const ReviewTab: React.FC = () => {
       </div>
 
       <div className="review-layout">
-        <aside className={`sticky-pane stack-3 ${pane === 'message' ? '' : 'hide-on-mobile'}`} aria-label="Original request">
-          <div className="row-between">
-            <span className="section-label">Original request</span>
-            {req && Object.keys(req.mask_map).length > 0 && (
-              <Button size="sm" variant="ghost" onClick={() => setShowOriginal((s) => !s)} aria-pressed={showOriginal}>
-                {showOriginal ? 'Show masked' : 'Show original'}
-              </Button>
-            )}
-          </div>
-          {req ? (
-            showOriginal ? (
-              <div className="quote-box">{restorePlaceholders(req.masked_text, req.mask_map)}</div>
-            ) : (
-              <div className="quote-box">
-                {segments.map((s, i) =>
-                  s.key && s.tone !== 'vague' ? (
-                    <mark key={i} tabIndex={0} role="button"
-                      className={`quote-mark ${s.tone === 'unclear' ? 'quote-mark-vague' : ''} ${selected === s.key ? 'quote-mark-selected' : ''}`}
-                      aria-label={`${label(s.key)} evidence`}
-                      onClick={() => select(s.key!)}
-                      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select(s.key!); } }}>
-                      {s.text}
-                    </mark>
-                  ) : s.tone === 'vague' ? (
-                    <span key={i} className="vague-term" title="Vague term">{s.text}</span>
-                  ) : (
-                    <React.Fragment key={i}>{s.text}</React.Fragment>
-                  )
-                )}
-              </div>
-            )
-          ) : <p className="subtle">No original request.</p>}
-          <p className="subtle">
-            {showOriginal ? 'Original text — visible only to you, never sent to the AI.' : 'Masked text, exactly as the AI saw it. Click a highlight to open its decision.'}
-          </p>
-          {ws.analysis.vague_terms.length > 0 && (
-            <p style={{ fontSize: 13.5 }}><span className="subtle">Vague terms:</span> {ws.analysis.vague_terms.map((t) => `“${t.text}”`).join(', ')}</p>
-          )}
-          {ws.analysis.mode && (
+        <aside className={`sticky-pane stack-4 ${pane === 'message' ? '' : 'hide-on-mobile'}`} aria-label="Original request">
+          <div className="inspector-card">
+            <div className="row-between">
+              <span className="section-label">Original request</span>
+              {req && maskCount > 0 && (
+                <Button size="sm" variant="ghost" onClick={() => setShowOriginal((s) => !s)} aria-pressed={showOriginal}>
+                  {showOriginal ? 'Show masked' : 'Show original'}
+                </Button>
+              )}
+            </div>
+            {req ? (
+              showOriginal ? (
+                <div className="quote-box">{restorePlaceholders(req.masked_text, req.mask_map)}</div>
+              ) : (
+                <div className="quote-box">
+                  {segments.map((s, i) =>
+                    s.key && s.tone !== 'vague' ? (
+                      <mark key={i} tabIndex={0} role="button"
+                        className={`quote-mark ${s.tone === 'unclear' ? 'quote-mark-vague' : ''} ${selected === s.key ? 'quote-mark-selected' : ''}`}
+                        aria-label={`${label(s.key)} evidence`}
+                        onClick={() => select(s.key!)}
+                        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select(s.key!); } }}>
+                        {s.text}
+                      </mark>
+                    ) : s.tone === 'vague' ? (
+                      <span key={i} className="vague-term" title="Vague term">{s.text}</span>
+                    ) : (
+                      <React.Fragment key={i}>{s.text}</React.Fragment>
+                    )
+                  )}
+                </div>
+              )
+            ) : <p className="subtle">No original request.</p>}
             <p className="subtle">
-              Evidence check: {v.quotes_verified ?? 0} of {v.quotes_proposed ?? 0} proposed quotes matched the client’s words exactly
-              {v.quotes_failed ? `; ${v.quotes_failed} rejected and not used` : ''}. Code, not the AI, decides each status.
+              {showOriginal ? 'Original text — visible only to you, never sent to AI.' : 'Masked text as seen by AI. Click any highlight to inspect its decision.'}
             </p>
-          )}
+          </div>
+
+          <div className="inspector-card">
+            <span className="section-label">Verification & Privacy</span>
+            <div className="inspector-metrics">
+              <div className="inspector-metric">
+                <span className="m-label">Evidence Lock</span>
+                <span className="m-val">
+                  {ws.analysis.mode ? `${v.quotes_verified ?? 0} / ${v.quotes_proposed ?? 0} exact` : 'Pending'}
+                </span>
+              </div>
+              <div className="inspector-metric">
+                <span className="m-label">PII Masked</span>
+                <span className="m-val">{maskCount} {maskCount === 1 ? 'token' : 'tokens'}</span>
+              </div>
+            </div>
+
+            {ws.analysis.vague_terms.length > 0 && (
+              <div className="stack-1">
+                <span className="subtle">Vague terms flagged:</span>
+                <div className="row-tight">
+                  {ws.analysis.vague_terms.map((t, i) => (
+                    <Badge key={`${t.text}-${i}`} tone="unclear">“{t.text}”</Badge>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div className="divider" />
+            <div className="row-tight" style={{ fontSize: 12, color: 'var(--muted)' }}>
+              <span className="row-tight"><SlotGlyph status="confirmed" size="xs" /> Confirmed</span>
+              <span className="row-tight"><SlotGlyph status="unclear" size="xs" /> Unclear</span>
+              <span className="row-tight"><SlotGlyph status="missing" size="xs" /> Missing</span>
+            </div>
+            <span className="subtle">
+              {v.quotes_failed ? `${v.quotes_failed} unverified AI quote(s) rejected. ` : ''}
+              Code, not the AI, decides every status.
+            </span>
+          </div>
         </aside>
 
         <div className={`stack-5 ${pane === 'decisions' ? '' : 'hide-on-mobile'}`}>
           <section className="stack-3" aria-labelledby="decisions-h">
             <div className="row-between">
-              <h2 id="decisions-h">The 12 decisions</h2>
-              <span className="subtle">Open what needs attention first</span>
+              <div className="stack-1">
+                <h2 id="decisions-h">The 12 decisions</h2>
+                <span className="subtle">Click a tile or row to verify or edit</span>
+              </div>
+              <div className="segmented" role="group" aria-label="Filter decisions">
+                <button type="button" aria-pressed={filter === 'all'} onClick={() => setFilter('all')}>All ({counts.all})</button>
+                <button type="button" aria-pressed={filter === 'open'} onClick={() => setFilter('open')}>Open ({counts.open})</button>
+                <button type="button" aria-pressed={filter === 'unclear'} onClick={() => setFilter('unclear')}>Unclear ({counts.unclear})</button>
+                <button type="button" aria-pressed={filter === 'missing'} onClick={() => setFilter('missing')}>Missing ({counts.missing})</button>
+                <button type="button" aria-pressed={filter === 'confirmed'} onClick={() => setFilter('confirmed')}>Confirmed ({counts.confirmed})</button>
+              </div>
             </div>
+
             <BriefMapLarge items={canonical.map((d) => ({ id: d.decision_id, label: d.label, status: d.status }))}
               selected={selected} onSelect={select} />
+
             <div className="ledger">
-              {GROUPS.map((g) => {
+              {visibleGroups.map((g) => {
                 const items = canonical.filter((d) => d.status === g.status);
                 if (items.length === 0) return null;
                 return (
                   <React.Fragment key={g.status}>
                     <div className="ledger-group-head">
-                      <span className="row-tight"><SlotGlyph status={g.status} size="xs" /> <strong className="strong" style={{ fontSize: 12.5 }}>{g.title}</strong> · {g.hint}</span>
-                      <span>{items.length}</span>
+                      <span className="row-tight"><SlotGlyph status={g.status} size="xs" /> <strong className="strong" style={{ fontSize: 12 }}>{g.title}</strong> · {g.hint}</span>
+                      <span className="mono">{items.length}</span>
                     </div>
                     {items.map((d) => (
                       <LedgerRow key={d.decision_id} id={d.decision_id} open={openId === d.decision_id} selected={selected === d.decision_id}
@@ -163,9 +224,10 @@ export const ReviewTab: React.FC = () => {
                 );
               })}
             </div>
+
             <div className="row-tight">
-              <Button size="sm" onClick={() => goTab('ask')}>Ask the client about open items</Button>
-              <Button size="sm" variant="ghost" onClick={() => goTab('brief')}>View the brief</Button>
+              <Button size="sm" variant="primary" onClick={() => goTab('ask')}>Ask the client about open items</Button>
+              <Button size="sm" variant="secondary" onClick={() => goTab('brief')}>View the brief</Button>
             </div>
           </section>
 

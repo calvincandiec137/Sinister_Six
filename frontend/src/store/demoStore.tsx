@@ -23,7 +23,7 @@ import type { ToastItem } from '../components/Toast';
 
 // v2: briefs moved to the backend; older session data is ignored.
 const STORAGE_KEY = 'briefready:v2:demo';
-const THEME_KEY = 'briefready:v1:theme';
+const THEME_KEY = 'briefready:v2:theme';
 
 export type ThemeMode = 'light' | 'dark' | 'auto';
 

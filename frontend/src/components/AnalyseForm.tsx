@@ -111,7 +111,7 @@ export const AnalyseForm: React.FC<{
         <form className="hero-composer" onSubmit={(e) => { e.preventDefault(); submit(); }}>
           <div className={`paste-pill ${text.trim() ? 'has-text' : ''}`}>
             <label htmlFor="hero-paste" className="sr-only">Paste your client message</label>
-            <textarea id="hero-paste" ref={textareaRef} className="paste-input" value={text} rows={3}
+            <textarea id="hero-paste" ref={textareaRef} className="paste-input" value={text} rows={2}
               placeholder="Paste your client message…"
               onChange={(e) => { setText(e.target.value); setError(null); }}
               onKeyDown={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); submit(); } }} />

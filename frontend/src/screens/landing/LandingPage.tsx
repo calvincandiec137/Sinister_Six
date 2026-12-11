@@ -147,24 +147,32 @@ export const LandingPage: React.FC = () => {
         <section className="lp-section" id="flow" aria-labelledby="flow-h">
           <div className="lp-section-inner">
             <header className="section-head" data-reveal>
-              <span className="eyebrow">01 · The current flow</span>
-              <h2 id="flow-h" className="section-title">How BriefReady works today</h2>
+              <span className="eyebrow">01 · Workflow</span>
+              <h2 id="flow-h" className="section-title">How BriefReady works</h2>
               <p className="section-lede">
-                Four AI agents and a deterministic engine, with a human checkpoint at every step that matters.
-                The AI proposes, code verifies, and you decide. Nothing is ever sent for you.
+                AI extracts, deterministic code verifies, and you approve every step. Nothing is ever sent automatically.
               </p>
             </header>
 
-            <ol className="flow-grid">
+            <div className="flow-pipeline">
               {FLOW.map((s, i) => (
-                <li key={s.title} className={`flow-step ${s.gate ? 'is-gate' : ''}`} data-reveal style={{ '--i': i } as React.CSSProperties}>
-                  <span className="flow-n">{s.gate ? 'You' : String(i + 1 - FLOW.slice(0, i).filter((x) => x.gate).length).padStart(2, '0')}</span>
-                  <h3>{s.title}</h3>
-                  <p>{s.body}</p>
-                  {s.tag && <span className="flow-tag">{s.tag}</span>}
-                </li>
+                <React.Fragment key={s.title}>
+                  {i > 0 && (
+                    <span className="flow-connector" aria-hidden="true">
+                      <i />
+                    </span>
+                  )}
+                  <div className={`flow-step ${s.gate ? 'is-gate' : ''}`} data-reveal style={{ '--i': i } as React.CSSProperties}>
+                    <div className="flow-step-head">
+                      <span className="flow-n">{String(i + 1).padStart(2, '0')}</span>
+                      <span className="flow-tag">{s.tag}</span>
+                    </div>
+                    <h3>{s.title}</h3>
+                    <p>{s.body}</p>
+                  </div>
+                </React.Fragment>
               ))}
-            </ol>
+            </div>
 
             <div className="arch" id="architecture" aria-labelledby="arch-h">
               <header className="section-head" data-reveal>
