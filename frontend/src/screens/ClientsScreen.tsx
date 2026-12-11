@@ -12,6 +12,7 @@ import { Input, Textarea } from '../components/Field';
 import { ConfirmModal } from '../components/Modal';
 import { Table } from '../components/Table';
 import { Tabs } from '../components/Tabs';
+import { PageHeader } from '../components/Layout';
 
 export const ClientsScreen: React.FC = () => {
   const { clientId } = useParams<{ clientId?: string }>();
@@ -51,7 +52,7 @@ export const ClientsScreen: React.FC = () => {
   }
 
   if (selectedClient) {
-    const activeBrief = selectedClient.briefId ? state.briefs[selectedClient.briefId] : undefined;
+    const projectId = selectedClient.projectId;
     const thread = state.threads.find((t) => t.clientId === selectedClient.id);
     const v1Date = selectedClient.versions[0]?.date ?? selectedClient.lastContact;
     const pastMessages = thread
@@ -115,7 +116,7 @@ export const ClientsScreen: React.FC = () => {
                   text: `Hi, I need a website for my ${selectedClient.business}.`,
                 });
                 showToast('Copied business name');
-                navigate('/');
+                navigate('/new');
               }}
             >
               Use as starting point
@@ -161,16 +162,13 @@ export const ClientsScreen: React.FC = () => {
 
         {detailTab === 'briefs' && (
           <div className="stack-4">
-            {activeBrief && (
+            {projectId && (
               <Card compact className="row-between">
                 <div>
-                  <strong>Open brief:</strong> {activeBrief.statusLabel} (
-                  {activeBrief.analysis.readiness.counts.confirmed}/
-                  {activeBrief.analysis.readiness.counts.unclear}/
-                  {activeBrief.analysis.readiness.counts.missing})
+                  <strong>Active project</strong> (stored on the server, with full history)
                 </div>
-                <Button variant="primary" onClick={() => navigate(`/review/${activeBrief.id}`)}>
-                  Open in Review
+                <Button variant="primary" onClick={() => navigate(`/projects/${projectId}`)}>
+                  Open project
                 </Button>
               </Card>
             )}
@@ -267,7 +265,7 @@ export const ClientsScreen: React.FC = () => {
               </Card>
             )}
 
-            {!activeBrief && selectedClient.versions.length === 0 && (
+            {!projectId && selectedClient.versions.length === 0 && (
               <EmptyState
                 title="No briefs yet"
                 body="Analyse a message from this client to create a brief."
@@ -283,9 +281,10 @@ export const ClientsScreen: React.FC = () => {
               <div
                 key={m.id}
                 style={{
-                  border: '2px solid var(--line)',
+                  border: '1px solid var(--line)',
                   padding: '12px',
-                  background: m.sender === 'in' ? 'var(--bg)' : 'var(--surface)',
+                  background: m.sender === 'in' ? 'var(--surface-2)' : 'var(--primary-soft)',
+                  borderRadius: 'var(--r)',
                 }}
               >
                 <div className="row-between" style={{ marginBottom: 4 }}>
@@ -337,10 +336,11 @@ export const ClientsScreen: React.FC = () => {
 
   return (
     <div className="stack-5">
-      <header className="stack-2">
-        <h1>{STRINGS.clients.title}</h1>
-        <p className="muted">{STRINGS.clients.subtitle}</p>
-      </header>
+      <PageHeader
+        eyebrow={<>Clients <Badge tone="neutral">Simulated demo data</Badge></>}
+        title={STRINGS.clients.title}
+        subtitle="Sample client history. Clients you analyse link to their real, saved project."
+      />
 
       <div className="row-between">
         <div style={{ flex: '1 1 260px', maxWidth: 400 }}>
@@ -384,12 +384,9 @@ export const ClientsScreen: React.FC = () => {
       ) : (
         <Table headers={['Client', 'Business', 'Projects', 'Last contact', 'Latest readiness', 'Action']}>
           {filteredClients.map((c) => {
-            const openBrief = c.briefId ? state.briefs[c.briefId] : undefined;
             const latestVer = c.versions[c.versions.length - 1];
-            const readinessLabel = openBrief
-              ? openBrief.analysis.readiness.ready_to_quote
-                ? 'Ready to quote'
-                : 'Needs info'
+            const readinessLabel = c.projectId
+              ? 'Project open'
               : latestVer
               ? latestVer.readiness.ready_to_build
                 ? 'Ready to build'

@@ -1,8 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useReducer, useState } from 'react';
-import type { AnalyseResponse, ClarifyResponse, Decision } from '../types/api';
 import type {
   AuditEntry,
-  BriefRecord,
   Channel,
   Client,
   Connector,
@@ -12,29 +10,26 @@ import type {
   Thread,
 } from '../types/ui';
 import {
-  computeReadiness,
   DEFAULT_POLICY,
   INITIAL_AUDIT,
-  INITIAL_BRIEFS,
   INITIAL_CLIENTS,
   INITIAL_CONNECTORS,
   INITIAL_POLICY_HISTORY,
   INITIAL_TEMPLATES,
   INITIAL_THREADS,
-  SALON_REPLY_RAW,
 } from '../mock/fixtures';
 import { DEMO_TIME_SHORT, DEMO_TODAY_KEY } from '../copy/strings';
 import type { ToastItem } from '../components/Toast';
 
-const STORAGE_KEY = 'briefready:v1:demo';
+// v2: briefs moved to the backend; older session data is ignored.
+const STORAGE_KEY = 'briefready:v2:demo';
 const THEME_KEY = 'briefready:v1:theme';
 
 export type ThemeMode = 'light' | 'dark' | 'auto';
 
 export interface DemoState {
   counter: number;
-  lastBriefId: string;
-  briefs: Record<string, BriefRecord>;
+  lastProjectId: number | null;
   threads: Thread[];
   clients: Client[];
   policy: Policy;
@@ -50,8 +45,7 @@ export interface DemoState {
 function getInitialState(): DemoState {
   return {
     counter: 101,
-    lastBriefId: 'br_salon',
-    briefs: structuredClone(INITIAL_BRIEFS),
+    lastProjectId: null,
     threads: structuredClone(INITIAL_THREADS),
     clients: structuredClone(INITIAL_CLIENTS),
     policy: structuredClone(DEFAULT_POLICY),
@@ -70,7 +64,7 @@ function loadSavedState(): { state: DemoState; storageBlocked: boolean } {
     const raw = window.sessionStorage.getItem(STORAGE_KEY);
     if (!raw) return { state: getInitialState(), storageBlocked: false };
     const parsed = JSON.parse(raw) as DemoState;
-    if (!parsed || !parsed.briefs) return { state: getInitialState(), storageBlocked: false };
+    if (!parsed || !Array.isArray(parsed.threads)) return { state: getInitialState(), storageBlocked: false };
     return { state: parsed, storageBlocked: false };
   } catch {
     return { state: getInitialState(), storageBlocked: true };
@@ -80,16 +74,10 @@ function loadSavedState(): { state: DemoState; storageBlocked: boolean } {
 type Action =
   | { type: 'RESET_DEMO' }
   | { type: 'CLEAR_ALL_DATA' }
-  | { type: 'RESET_SALON' }
-  | { type: 'SET_LAST_BRIEF'; briefId: string }
-  | { type: 'SAVE_NEW_BRIEF'; brief: BriefRecord; client?: Client }
-  | { type: 'EDIT_DECISION'; briefId: string; decisionId: string; value: string }
-  | { type: 'SEND_MESSAGE'; threadId: string; clientName: string; channel: Channel; text: string; briefId?: string }
-  | { type: 'RECEIVE_SALON_REPLY' }
-  | { type: 'APPLY_CLARIFY'; briefId: string; clarify: ClarifyResponse }
-  | { type: 'APPLY_SUGGESTED'; briefId: string; decisionId: string }
-  | { type: 'ADD_SCOPE'; briefId: string; scopeText: string }
-  | { type: 'IGNORE_SCOPE'; briefId: string; scopeText: string }
+  | { type: 'SET_LAST_PROJECT'; projectId: number }
+  | { type: 'FORGET_PROJECT'; projectId: number }
+  | { type: 'LINK_PROJECT'; clientId: string; projectId: number }
+  | { type: 'SEND_MESSAGE'; threadId: string; clientName: string; channel: Channel; text: string }
   | { type: 'MARK_THREAD_READ'; threadId: string }
   | { type: 'SET_KILL_SWITCH'; value: boolean }
   | { type: 'SET_CONNECTOR_CONNECTED'; channel: Channel; connected: boolean }
@@ -101,22 +89,6 @@ type Action =
   | { type: 'ADD_AUDIT'; action: string; client: string; channel: Channel | 'System'; result: 'Approved' | 'Blocked' }
   | { type: 'SET_PASTE_PREFILL'; text: string };
 
-function updateDecisionInList(decisions: Decision[], decisionId: string, value: string): Decision[] {
-  return decisions.map((d) =>
-    d.id === decisionId
-      ? {
-          ...d,
-          status: 'confirmed',
-          edited_value: value,
-          origin: 'edit',
-          gate_state: 'passing',
-          reason: 'Edited by you.',
-          flags: [],
-        }
-      : d
-  );
-}
-
 function reducer(state: DemoState, action: Action): DemoState {
   switch (action.type) {
     case 'RESET_DEMO':
@@ -125,70 +97,30 @@ function reducer(state: DemoState, action: Action): DemoState {
     case 'CLEAR_ALL_DATA':
       return {
         ...getInitialState(),
-        briefs: {},
         threads: [],
         clients: [],
         audit: [],
-        lastBriefId: '',
+        lastProjectId: null,
         dataCleared: true,
       };
 
-    case 'RESET_SALON': {
-      const freshSalon = structuredClone(INITIAL_BRIEFS.br_salon);
-      const freshThread = structuredClone(INITIAL_THREADS.find((t) => t.id === 'th_salon')!);
+    case 'SET_LAST_PROJECT':
+      return { ...state, lastProjectId: action.projectId };
+
+    // A remembered project no longer exists on the server (e.g. a different database): drop stale links.
+    case 'FORGET_PROJECT':
       return {
         ...state,
-        lastBriefId: 'br_salon',
-        dataCleared: false,
-        briefs: { ...state.briefs, br_salon: freshSalon },
-        threads: state.threads.some((t) => t.id === 'th_salon')
-          ? state.threads.map((t) => (t.id === 'th_salon' ? freshThread : t))
-          : [freshThread, ...state.threads],
+        lastProjectId: state.lastProjectId === action.projectId ? null : state.lastProjectId,
+        clients: state.clients.map((c) => (c.projectId === action.projectId ? { ...c, projectId: undefined } : c)),
       };
-    }
 
-    case 'SET_LAST_BRIEF':
-      return { ...state, lastBriefId: action.briefId };
-
-    case 'SAVE_NEW_BRIEF': {
-      const nextClients = action.client
-        ? state.clients.some((c) => c.id === action.client!.id)
-          ? state.clients.map((c) => (c.id === action.client!.id ? { ...c, briefId: action.brief.id } : c))
-          : [action.client, ...state.clients]
-        : state.clients;
+    case 'LINK_PROJECT':
       return {
         ...state,
-        lastBriefId: action.brief.id,
-        dataCleared: false,
-        briefs: { ...state.briefs, [action.brief.id]: action.brief },
-        clients: nextClients,
+        lastProjectId: action.projectId,
+        clients: state.clients.map((c) => (c.id === action.clientId ? { ...c, projectId: action.projectId } : c)),
       };
-    }
-
-    case 'EDIT_DECISION': {
-      const brief = state.briefs[action.briefId];
-      if (!brief) return state;
-      const decisions = updateDecisionInList(brief.analysis.decisions, action.decisionId, action.value);
-      const readiness = computeReadiness(decisions);
-      const clarify = brief.clarify
-        ? {
-            ...brief.clarify,
-            decisions: updateDecisionInList(brief.clarify.decisions, action.decisionId, action.value),
-            readiness,
-          }
-        : undefined;
-      return {
-        ...state,
-        briefs: {
-          ...state.briefs,
-          [action.briefId]: {
-            ...brief,
-            analysis: { ...brief.analysis, decisions, readiness },
-            clarify,
-          },
-        },
-      };
-    }
 
     case 'SEND_MESSAGE': {
       const msgId = `msg_${state.counter}`;
@@ -215,18 +147,6 @@ function reducer(state: DemoState, action: Action): DemoState {
           : t
       );
 
-      let briefs = state.briefs;
-      if (action.briefId && briefs[action.briefId]) {
-        briefs = {
-          ...briefs,
-          [action.briefId]: {
-            ...briefs[action.briefId],
-            stage: 'waiting',
-            statusLabel: 'Waiting for reply',
-          },
-        };
-      }
-
       const auditEntry: AuditEntry = {
         id: audId,
         time: DEMO_TIME_SHORT,
@@ -240,167 +160,7 @@ function reducer(state: DemoState, action: Action): DemoState {
         ...state,
         counter: nextCounter,
         threads,
-        briefs,
         audit: [auditEntry, ...state.audit],
-      };
-    }
-
-    case 'RECEIVE_SALON_REPLY': {
-      const brief = state.briefs.br_salon;
-      if (!brief) return state;
-      const msgId = `msg_${state.counter}`;
-      const threads = state.threads.map((t) =>
-        t.id === 'th_salon'
-          ? {
-              ...t,
-              unread: true,
-              messages: [
-                ...t.messages,
-                {
-                  id: msgId,
-                  threadId: 'th_salon',
-                  sender: 'in' as const,
-                  time: DEMO_TIME_SHORT,
-                  dateKey: DEMO_TODAY_KEY,
-                  text: SALON_REPLY_RAW,
-                  unread: true,
-                },
-              ],
-            }
-          : t
-      );
-      return {
-        ...state,
-        counter: state.counter + 1,
-        threads,
-        briefs: {
-          ...state.briefs,
-          br_salon: {
-            ...brief,
-            replyText: SALON_REPLY_RAW,
-            stage: 'reply_received',
-            statusLabel: 'Reply received',
-          },
-        },
-      };
-    }
-
-    case 'APPLY_CLARIFY': {
-      const brief = state.briefs[action.briefId];
-      if (!brief) return state;
-      const currentById = new Map(brief.analysis.decisions.map((d) => [d.id, d]));
-      const suggestedUpdates: Record<string, { quote: string; reason: string }> = {
-        ...brief.suggestedUpdates,
-      };
-
-      const mergedDecisions = action.clarify.decisions.map((incoming) => {
-        const existing = currentById.get(incoming.id);
-        if (existing && existing.origin === 'edit') {
-          if (incoming.quote && incoming.quote !== existing.edited_value) {
-            suggestedUpdates[incoming.id] = {
-              quote: incoming.quote,
-              reason: incoming.reason,
-            };
-          }
-          return existing;
-        }
-        return incoming;
-      });
-
-      const readiness = computeReadiness(mergedDecisions);
-      const updatedClarify: ClarifyResponse = {
-        ...action.clarify,
-        decisions: mergedDecisions,
-        readiness,
-      };
-
-      return {
-        ...state,
-        briefs: {
-          ...state.briefs,
-          [action.briefId]: {
-            ...brief,
-            analysis: {
-              ...brief.analysis,
-              decisions: mergedDecisions,
-              readiness,
-              questions: action.clarify.questions,
-            },
-            clarify: updatedClarify,
-            stage: 'updated',
-            statusLabel: readiness.ready_to_quote ? 'Ready to quote' : 'Needs more info',
-            suggestedUpdates,
-          },
-        },
-      };
-    }
-
-    case 'APPLY_SUGGESTED': {
-      const brief = state.briefs[action.briefId];
-      if (!brief) return state;
-      const suggestion = brief.suggestedUpdates[action.decisionId];
-      if (!suggestion) return state;
-
-      const decisions = brief.analysis.decisions.map((d) =>
-        d.id === action.decisionId
-          ? {
-              ...d,
-              status: 'confirmed' as const,
-              quote: suggestion.quote,
-              edited_value: null,
-              origin: 'reply' as const,
-              gate_state: 'passing' as const,
-              reason: suggestion.reason,
-            }
-          : d
-      );
-      const readiness = computeReadiness(decisions);
-      const nextSuggested = { ...brief.suggestedUpdates };
-      delete nextSuggested[action.decisionId];
-
-      return {
-        ...state,
-        briefs: {
-          ...state.briefs,
-          [action.briefId]: {
-            ...brief,
-            analysis: { ...brief.analysis, decisions, readiness },
-            clarify: brief.clarify ? { ...brief.clarify, decisions, readiness } : undefined,
-            suggestedUpdates: nextSuggested,
-          },
-        },
-      };
-    }
-
-    case 'ADD_SCOPE': {
-      const brief = state.briefs[action.briefId];
-      if (!brief) return state;
-      if (brief.addedScopeTexts.includes(action.scopeText)) return state;
-      return {
-        ...state,
-        briefs: {
-          ...state.briefs,
-          [action.briefId]: {
-            ...brief,
-            addedScopeTexts: [...brief.addedScopeTexts, action.scopeText],
-          },
-        },
-      };
-    }
-
-    case 'IGNORE_SCOPE': {
-      const brief = state.briefs[action.briefId];
-      if (!brief) return state;
-      if (brief.ignoredScopeTexts.includes(action.scopeText)) return state;
-      return {
-        ...state,
-        briefs: {
-          ...state.briefs,
-          [action.briefId]: {
-            ...brief,
-            ignoredScopeTexts: [...brief.ignoredScopeTexts, action.scopeText],
-          },
-        },
       };
     }
 
@@ -528,16 +288,6 @@ interface DemoContextValue {
   toasts: ToastItem[];
   showToast: (text: string) => void;
   getSentTodayCount: (clientId: string) => number;
-  createBriefFromAnalysis: (opts: {
-    id: string;
-    clientId: string;
-    clientName: string;
-    business: string;
-    channel: Channel;
-    rawText: string;
-    maskedText: string;
-    analysis: AnalyseResponse;
-  }) => BriefRecord;
 }
 
 const DemoContext = createContext<DemoContextValue | null>(null);
@@ -545,11 +295,11 @@ const DemoContext = createContext<DemoContextValue | null>(null);
 function readInitialTheme(): ThemeMode {
   try {
     const saved = window.localStorage.getItem(THEME_KEY);
-    if (saved === 'light' || saved === 'dark' || saved === 'auto') return saved;
+    if (saved === 'light' || saved === 'dark') return saved;
   } catch {
     // ignore
   }
-  return 'auto';
+  return 'dark'; // brand default; the toggle switches to light
 }
 
 export const DemoProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -607,38 +357,6 @@ export const DemoProvider: React.FC<{ children: React.ReactNode }> = ({ children
     [state.threads]
   );
 
-  const createBriefFromAnalysis = useCallback(
-    (opts: {
-      id: string;
-      clientId: string;
-      clientName: string;
-      business: string;
-      channel: Channel;
-      rawText: string;
-      maskedText: string;
-      analysis: AnalyseResponse;
-    }): BriefRecord => {
-      const brief: BriefRecord = {
-        id: opts.id,
-        clientId: opts.clientId,
-        clientName: opts.clientName,
-        business: opts.business,
-        channel: opts.channel,
-        rawText: opts.rawText,
-        maskedText: opts.maskedText,
-        createdAt: DEMO_TIME_SHORT,
-        statusLabel: 'Ready to send questions',
-        analysis: opts.analysis,
-        stage: 'review',
-        suggestedUpdates: {},
-        addedScopeTexts: [],
-        ignoredScopeTexts: [],
-      };
-      return brief;
-    },
-    []
-  );
-
   return (
     <DemoContext.Provider
       value={{
@@ -650,7 +368,6 @@ export const DemoProvider: React.FC<{ children: React.ReactNode }> = ({ children
         toasts,
         showToast,
         getSentTodayCount,
-        createBriefFromAnalysis,
       }}
     >
       {children}

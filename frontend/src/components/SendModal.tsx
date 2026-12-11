@@ -19,7 +19,6 @@ export interface SendModalProps {
   channel: Channel;
   threadId: string;
   initialMessage: string;
-  briefId?: string;
   onSent?: () => void;
 }
 
@@ -32,7 +31,6 @@ export const SendModal: React.FC<SendModalProps> = ({
   channel,
   threadId,
   initialMessage,
-  briefId,
   onSent,
 }) => {
   const { state, dispatch, getSentTodayCount, showToast } = useDemo();
@@ -92,7 +90,6 @@ export const SendModal: React.FC<SendModalProps> = ({
       clientName,
       channel,
       text: message,
-      briefId,
     });
     showToast('Sent (simulated)');
     onSent?.();

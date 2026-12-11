@@ -1,0 +1,259 @@
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { useDemo } from '../../store/demoStore';
+import { useAccount } from '../../store/account';
+import { useHealth } from '../../api/useHealth';
+import { AnalyseForm } from '../../components/AnalyseForm';
+import { ArrowRightIcon, MoonIcon, SunIcon } from '../../components/Icons';
+import { IntroOverlay, introAlreadySeen } from './IntroOverlay';
+import { ARCH, FLOW, ROUND3 } from './content';
+
+function prefersReducedMotion(): boolean {
+  return typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+}
+
+/** Scroll reveal (progressive enhancement): content is visible by default; motion is added only after mount. */
+function useReveal(rootRef: React.RefObject<HTMLElement | null>) {
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!root || prefersReducedMotion() || !('IntersectionObserver' in window)) return;
+    root.classList.add('js-reveal');
+    const io = new IntersectionObserver((entries) => {
+      for (const e of entries) {
+        if (e.isIntersecting) {
+          e.target.classList.add('is-in');
+          io.unobserve(e.target);
+        }
+      }
+    }, { rootMargin: '0px 0px -10% 0px', threshold: 0.12 });
+    root.querySelectorAll('[data-reveal]').forEach((el) => io.observe(el));
+    return () => io.disconnect();
+  }, [rootRef]);
+}
+
+const k = (n: number) => ({ '--k': n } as React.CSSProperties);
+
+const Mark: React.FC<{ kind: 'confirmed' | 'unclear' | 'missing' }> = ({ kind }) => (
+  <span className={`br-badge br-badge-${kind} mark-pill`}>
+    <span className={`pill-shape ps-${kind}`} aria-hidden="true" />
+    {kind === 'confirmed' ? 'Confirmed' : kind === 'unclear' ? 'Unclear' : 'Missing'}
+  </span>
+);
+
+export const LandingPage: React.FC = () => {
+  const { theme, setTheme } = useDemo();
+  const { locked, kind, promptSignIn } = useAccount();
+  const { health, error: healthError } = useHealth();
+  const navigate = useNavigate();
+  const rootRef = useRef<HTMLDivElement>(null);
+  const pasteRef = useRef<HTMLTextAreaElement>(null);
+  // off = no intro this visit; late = intro playing or finished on its own (hero enters with the outro);
+  // now = intro skipped (hero enters immediately).
+  const [showIntro, setShowIntro] = useState(() => !(introAlreadySeen() || prefersReducedMotion()));
+  const [entry, setEntry] = useState<'off' | 'late' | 'now'>(() => (showIntro ? 'late' : 'off'));
+  const isDark = theme !== 'light';
+  useReveal(rootRef);
+
+  const endIntro = useCallback((reason: 'finished' | 'skipped') => {
+    setShowIntro(false);
+    if (reason === 'skipped') setEntry('now');
+    pasteRef.current?.focus({ preventScroll: true });
+  }, []);
+
+  // Keep the page from scrolling under the intro; the paste box stays focusable.
+  useEffect(() => {
+    if (!showIntro) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => { document.body.style.overflow = prev; };
+  }, [showIntro]);
+
+  return (
+    <div className={`landing-page ${entry === 'off' ? '' : `intro-${entry}`}`} ref={rootRef}>
+      {showIntro && <IntroOverlay onDone={endIntro} />}
+      <a className="skip-link" href="#hero-paste">Skip to the paste box</a>
+
+      <header className="lp-nav">
+        <div className="lp-nav-inner">
+          <Link to="/" className="lp-brand" aria-label="BriefReady home">
+            <span className="brand-glyphs" aria-hidden="true">
+              <span className="pill-shape ps-confirmed" /><span className="pill-shape ps-unclear" /><span className="pill-shape ps-missing" />
+            </span>
+            BriefReady
+          </Link>
+          <nav className="lp-links" aria-label="Page sections">
+            <a href="#flow">How it works</a>
+            <a href="#architecture">Architecture</a>
+            <a href="#round-3">Round 3</a>
+          </nav>
+          <div className="lp-actions">
+            <button type="button" className="icon-btn" onClick={() => setTheme(isDark ? 'light' : 'dark')}
+              aria-label={isDark ? 'Switch to light theme' : 'Switch to dark theme'}>
+              {isDark ? <SunIcon /> : <MoonIcon />}
+            </button>
+            {locked
+              ? <button type="button" className="lp-btn lp-btn-ghost" onClick={() => promptSignIn()}>Sign in</button>
+              : <Link className="lp-btn lp-btn-ghost" to="/dashboard">{kind === 'guest' ? 'Guest dashboard' : 'Dashboard'}</Link>}
+            <Link className="lp-btn lp-btn-primary" to="/new">Open app</Link>
+          </div>
+        </div>
+      </header>
+
+      <main id="main">
+        {/* ------------------------------------------------------------ hero */}
+        <section className="lp-hero" aria-labelledby="hero-h">
+          <div className="hero-grid" aria-hidden="true">
+            <div className="hero-grid-base" />
+            <div className="hero-grid-shine"><div className="hero-grid-shine-inner" /></div>
+          </div>
+
+          <div className="lp-hero-inner">
+            <span className="eyebrow hero-anim" style={k(0)}>For freelancers and small studios</span>
+            <h1 id="hero-h" className="hero-title hero-anim" style={k(1)}>Never guess a client’s brief.</h1>
+            <p className="hero-lede hero-anim" style={k(2)}>
+              Paste the message. BriefReady shows what the client actually said, what’s still unclear, and the exact
+              questions to send before you quote.
+            </p>
+
+            <div className="hero-quotes hero-anim" style={k(3)}>
+              <figure className="quote-card quote-before">
+                <blockquote>“Can you build a <mark className="q-unclear">modern</mark> website for my salon? I need it <mark className="q-unclear">quickly</mark>.”</blockquote>
+                <figcaption><Mark kind="unclear" /><span>What the client sent</span></figcaption>
+              </figure>
+              <span className="quote-arrow" aria-hidden="true"><ArrowRightIcon size={20} /></span>
+              <figure className="quote-card quote-after">
+                <blockquote>“Five pages, online booking, live by 1 March. Here’s my quote.”</blockquote>
+                <figcaption><Mark kind="confirmed" /><span>What you quote from</span></figcaption>
+              </figure>
+            </div>
+
+            <div className="hero-composer-wrap hero-anim" style={k(4)}>
+              <AnalyseForm hero textareaRef={pasteRef} />
+            </div>
+
+            <p className="hero-status label-mono hero-anim" style={k(5)} aria-live="polite">
+              {healthError ? (
+                <><span className="status-dot err" /> Server unreachable: start the backend to analyse</>
+              ) : health ? (
+                <><span className={`status-dot ${health.ai.mode === 'ai' ? 'ok' : 'warn'}`} />
+                  {health.ai.mode === 'ai' ? `AI mode · ${health.ai.model}` : 'Rules-only mode · no AI key configured'}</>
+              ) : 'Checking server…'}
+              <span aria-hidden="true"> · </span>No sign-in needed to review a brief
+            </p>
+          </div>
+        </section>
+
+        {/* ------------------------------------------------------------ current flow */}
+        <section className="lp-section" id="flow" aria-labelledby="flow-h">
+          <div className="lp-section-inner">
+            <header className="section-head" data-reveal>
+              <span className="eyebrow">01 · The current flow</span>
+              <h2 id="flow-h" className="section-title">How BriefReady works today</h2>
+              <p className="section-lede">
+                Four AI agents and a deterministic engine, with a human checkpoint at every step that matters.
+                The AI proposes, code verifies, and you decide. Nothing is ever sent for you.
+              </p>
+            </header>
+
+            <ol className="flow-grid">
+              {FLOW.map((s, i) => (
+                <li key={s.title} className={`flow-step ${s.gate ? 'is-gate' : ''}`} data-reveal style={{ '--i': i } as React.CSSProperties}>
+                  <span className="flow-n">{s.gate ? 'You' : String(i + 1 - FLOW.slice(0, i).filter((x) => x.gate).length).padStart(2, '0')}</span>
+                  <h3>{s.title}</h3>
+                  <p>{s.body}</p>
+                  {s.tag && <span className="flow-tag">{s.tag}</span>}
+                </li>
+              ))}
+            </ol>
+
+            <div className="arch" id="architecture" aria-labelledby="arch-h">
+              <header className="section-head" data-reveal>
+                <span className="eyebrow">Architecture</span>
+                <h2 id="arch-h" className="section-title">What runs where</h2>
+              </header>
+              <div className="arch-diagram" data-reveal>
+                {ARCH.map((col, ci) => (
+                  <React.Fragment key={col.title}>
+                    {ci > 0 && <span className="arch-wire" aria-hidden="true"><i /></span>}
+                    <div className="arch-col">
+                      <span className="label-mono">{col.layer}</span>
+                      <h3>{col.title}</h3>
+                      <ul>{col.items.map((it) => <li key={it}>{it}</li>)}</ul>
+                    </div>
+                  </React.Fragment>
+                ))}
+              </div>
+              <ul className="principles" data-reveal>
+                <li><span className="pill-shape ps-confirmed" aria-hidden="true" /> Evidence Lock: a value is confirmed only if its quote appears word for word in the client’s message.</li>
+                <li><span className="pill-shape ps-unclear" aria-hidden="true" /> Vague words such as “modern” or “quickly” are flagged as unclear, never treated as answers.</li>
+                <li><span className="pill-shape ps-missing" aria-hidden="true" /> Twelve canonical decisions decide readiness; missing ones become questions.</li>
+              </ul>
+            </div>
+          </div>
+        </section>
+
+        {/* ------------------------------------------------------------ round 3 */}
+        <section className="lp-section lp-section-alt" id="round-3" aria-labelledby="r3-h">
+          <div className="lp-section-inner">
+            <header className="section-head" data-reveal>
+              <span className="eyebrow">02 · Next</span>
+              <h2 id="r3-h" className="section-title">Three improvements for Round 3</h2>
+              <p className="section-lede">What we will build next, and why it matters to a freelancer’s week.</p>
+            </header>
+            <div className="r3-grid">
+              {ROUND3.map((r, i) => (
+                <article key={r.title} className="r3-card" data-reveal style={{ '--i': i } as React.CSSProperties}>
+                  <span className="r3-n">{String(i + 1).padStart(2, '0')}</span>
+                  <h3>{r.title}</h3>
+                  <p className="r3-problem"><span className="label-mono">Today</span>{r.today}</p>
+                  <p><span className="label-mono">Round 3</span>{r.next}</p>
+                  <p className="r3-impact">{r.impact}</p>
+                </article>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* ------------------------------------------------------------ closing call to action */}
+        <section className="lp-cta" aria-labelledby="cta-h" data-reveal>
+          <h2 id="cta-h" className="section-title">Quote from facts, not guesses.</h2>
+          <div className="row" style={{ justifyContent: 'center' }}>
+            <button type="button" className="lp-btn lp-btn-primary lp-btn-lg" onClick={() => {
+              document.getElementById('hero-h')?.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+              pasteRef.current?.focus({ preventScroll: true });
+            }}>Paste a client message</button>
+            <button type="button" className="lp-btn lp-btn-ghost lp-btn-lg" onClick={() => (locked ? promptSignIn('the guest dashboard') : navigate('/dashboard'))}>
+              Explore with a guest ID
+            </button>
+          </div>
+        </section>
+      </main>
+
+      <footer className="lp-footer">
+        <div className="lp-footer-inner">
+          <div className="stack-2">
+            <span className="lp-footer-mark">BriefReady</span>
+            <span className="muted">Evidence-backed client briefs. BriefReady never sends a message for you.</span>
+          </div>
+          <nav className="lp-footer-cols" aria-label="Footer">
+            <div className="stack-2">
+              <span className="label-mono">Product</span>
+              <Link to="/new">Open app</Link>
+              <a href="#flow">How it works</a>
+              <a href="#round-3">Round 3</a>
+            </div>
+            <div className="stack-2">
+              <span className="label-mono">Trust</span>
+              <Link to="/security">Privacy and security</Link>
+              <Link to="/policy">Guardrails</Link>
+            </div>
+          </nav>
+        </div>
+        <div className="lp-footer-base label-mono">
+          <span>Built by Team Sinister Six</span>
+          <span>React · FastAPI · Groq</span>
+        </div>
+      </footer>
+    </div>
+  );
+};

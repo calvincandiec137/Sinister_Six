@@ -4,7 +4,7 @@ export const DEMO_TODAY_KEY = '2026-12-10';
 export const DEMO_TIME_SHORT = '10 Dec 14:00';
 
 export const STRINGS = {
-  topStrip: 'Demo data. Gmail and WhatsApp are simulated. Nothing is sent.',
+  topStrip: 'Briefs, drafts and approvals are saved on the server. Inbox, clients and connections are simulated demo data. Nothing is ever sent.',
   killSwitchBanner: 'All messaging is paused. Reading and sending are turned off.',
   storageWarning: 'Browser storage is blocked. Changes stay in memory for this tab only.',
   appName: 'BriefReady',

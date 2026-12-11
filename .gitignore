@@ -5,6 +5,7 @@
 *.local
 
 # Frontend (React / Vite / Node / TypeScript)
+vite.config.*.timestamp-*
 node_modules/
 dist/
 dist-ssr/
@@ -43,6 +44,9 @@ htmlcov/
 *.db
 *.sqlite
 *.sqlite3
+*.db-journal
+*.db-wal
+*.db-shm
 
 # Logs
 *.log
@@ -57,3 +61,6 @@ desktop.ini
 *.swp
 *.swo
 *~
+
+# Claude Code local settings
+.claude/settings.local.json
