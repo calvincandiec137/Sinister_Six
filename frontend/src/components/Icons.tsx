@@ -87,3 +87,9 @@ export const PanelLeftIcon: React.FC<IconProps> = ({ size = 16 }) => (
 export const ResetIcon: React.FC<IconProps> = ({ size = 16 }) => (
   <Svg size={size}><path d="M3 12a9 9 0 1 0 3-6.7" /><path d="M3 4v5h5" /></Svg>
 );
+export const SendIcon: React.FC<IconProps> = ({ size = 18 }) => (
+  <Svg size={size}><path d="M12 19V5M5 12l7-7 7 7" /></Svg>
+);
+export const UserIcon: React.FC<IconProps> = ({ size = 16 }) => (
+  <Svg size={size}><circle cx="12" cy="8" r="4" /><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" /></Svg>
+);

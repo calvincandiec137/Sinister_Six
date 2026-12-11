@@ -1,6 +1,7 @@
 import React, { useCallback, useState } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useDemo } from '../store/demoStore';
+import { useAccount } from '../store/account';
 import { useHealth } from '../api/useHealth';
 import { STRINGS } from '../copy/strings';
 import { Badge } from './Badge';
@@ -8,7 +9,7 @@ import { Banner } from './Banner';
 import { Button } from './Button';
 import { ConfirmModal, Modal } from './Modal';
 import {
-  FolderIcon, GridIcon, HomeIcon, InboxIcon, MoonIcon, MoreIcon, PanelLeftIcon, PlugIcon, ResetIcon, ShieldIcon,
+  FolderIcon, GridIcon, HomeIcon, InboxIcon, LockIcon, MoonIcon, MoreIcon, UserIcon, PanelLeftIcon, PlugIcon, ResetIcon, ShieldIcon,
   SparkIcon, SunIcon, UsersIcon,
 } from './Icons';
 import { ToastRegion } from './Toast';
@@ -20,6 +21,8 @@ interface NavItem {
   match: (path: string) => boolean;
   badge?: string;
   demo?: boolean;
+  /** Needs a guest ID or sign-in. */
+  gated?: boolean;
 }
 
 const SIDEBAR_KEY = 'briefready:v1:sidebar';
@@ -65,6 +68,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
   const [collapsed, setCollapsed] = useState<boolean>(readCollapsed);
   const navigate = useNavigate();
   const { pathname } = useLocation();
+  const { kind, locked, promptSignIn, signOut } = useAccount();
 
   const unreadCount = state.threads.filter((t) => t.unread).length;
   const projectPath = state.lastProjectId ? `/projects/${state.lastProjectId}` : '/dashboard';
@@ -88,26 +92,36 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
     setResetOpen(false);
     setMoreOpen(false);
     showToast('Demo data reset');
-    navigate('/');
+    navigate('/new');
   };
 
   const workspace: NavItem[] = [
-    { to: '/', label: 'New brief', icon: <HomeIcon />, match: (p) => p === '/' },
-    { to: '/dashboard', label: 'Dashboard', icon: <GridIcon />, match: (p) => p.startsWith('/dashboard') },
+    { to: '/new', label: 'New brief', icon: <HomeIcon />, match: (p) => p === '/new' },
+    { to: '/dashboard', label: 'Dashboard', icon: <GridIcon />, match: (p) => p.startsWith('/dashboard'), gated: true },
     ...(state.lastProjectId
       ? [{ to: projectPath, label: 'Current project', icon: <FolderIcon />, match: (p: string) => p.startsWith('/projects') }]
       : []),
-    { to: '/inbox', label: 'Inbox', icon: <InboxIcon />, match: (p) => p.startsWith('/inbox'), demo: true,
+    { to: '/inbox', label: 'Inbox', icon: <InboxIcon />, match: (p) => p.startsWith('/inbox'), demo: true, gated: true,
       badge: unreadCount > 0 ? String(unreadCount) : undefined },
-    { to: '/clients', label: 'Clients', icon: <UsersIcon />, match: (p) => p.startsWith('/clients'), demo: true },
+    { to: '/clients', label: 'Clients', icon: <UsersIcon />, match: (p) => p.startsWith('/clients'), demo: true, gated: true },
   ];
   const settings: NavItem[] = [
-    { to: '/policy', label: 'Policy and guardrails', icon: <ShieldIcon />, match: (p) => p.startsWith('/policy') },
-    { to: '/security', label: 'Connections and security', icon: <PlugIcon />, match: (p) => p.startsWith('/security') },
+    { to: '/policy', label: 'Policy and guardrails', icon: <ShieldIcon />, match: (p) => p.startsWith('/policy'), gated: true },
+    { to: '/security', label: 'Connections and security', icon: <PlugIcon />, match: (p) => p.startsWith('/security'), gated: true },
   ];
 
   const renderLink = (item: NavItem) => {
     const active = item.match(pathname);
+    if (item.gated && locked) {
+      return (
+        <button key={item.label} type="button" className="app-nav-link is-locked" onClick={() => promptSignIn(item.label.toLowerCase())}
+          title={`${item.label}: needs a guest ID or sign-in`} aria-label={`${item.label} (locked: needs a guest ID or sign-in)`}>
+          {item.icon}
+          <span className="nav-text">{item.label}</span>
+          <span className="nav-count nav-lock" aria-hidden="true"><LockIcon size={12} /></span>
+        </button>
+      );
+    }
     return (
       <NavLink key={item.label} to={item.to} className={`app-nav-link ${active ? 'active' : ''}`}
         aria-current={active ? 'page' : undefined} title={collapsed ? `${item.label}${item.demo ? ' (demo)' : ''}` : undefined}>
@@ -150,6 +164,16 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
           </div>
 
           <div className="sidebar-foot">
+            <div className={`account-chip ${collapsed ? 'is-compact' : ''}`}>
+              <span className="account-avatar" aria-hidden="true"><UserIcon size={14} /></span>
+              <span className="nav-text stack-0">
+                <strong>{kind === 'guest' ? 'Guest ID' : kind === 'user' ? 'Signed in' : 'Not signed in'}</strong>
+                <span className="subtle">{locked ? 'Review, questions and replies' : 'Everything unlocked'}</span>
+              </span>
+              {locked
+                ? <button type="button" className="account-action" onClick={() => promptSignIn()}>Sign in</button>
+                : <button type="button" className="account-action" onClick={signOut}>Sign out</button>}
+            </div>
             <AiStatus compact={collapsed} />
             <div className="sidebar-actions">
               <Button size="sm" variant="ghost" onClick={toggleTheme} aria-label={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
@@ -183,7 +207,12 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
       </div>
 
       <nav className="app-bottom-bar" aria-label="Mobile navigation">
-        {bottom.map((item) => (
+        {bottom.map((item) => item.gated && locked ? (
+          <button key={item.label} type="button" className="app-bottom-item is-locked" onClick={() => promptSignIn(item.label.toLowerCase())}>
+            {item.icon}
+            <span>{item.label === 'New brief' ? 'New' : item.label}</span>
+          </button>
+        ) : (
           <NavLink key={item.label} to={item.to} className={`app-bottom-item ${item.match(pathname) ? 'active' : ''}`}
             aria-current={item.match(pathname) ? 'page' : undefined}>
             {item.icon}
@@ -200,8 +229,13 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
         <div className="stack-3">
           <AiStatus />
           {[{ to: '/clients', label: 'Clients (demo)' }, ...settings].map((s) => (
-            <Button key={s.to} onClick={() => { setMoreOpen(false); navigate(s.to); }}>{s.label}</Button>
+            <Button key={s.to} onClick={() => { setMoreOpen(false); if (locked) promptSignIn(s.label.toLowerCase()); else navigate(s.to); }}>
+              {locked && <LockIcon size={13} />}{s.label}
+            </Button>
           ))}
+          {locked
+            ? <Button variant="primary" onClick={() => { setMoreOpen(false); promptSignIn(); }}>Sign in or use guest ID</Button>
+            : <Button onClick={() => { setMoreOpen(false); signOut(); }}>Sign out</Button>}
           <Button onClick={toggleTheme}>
             {isDark ? <SunIcon /> : <MoonIcon />}
             <span>{isDark ? 'Light theme' : 'Dark theme'}</span>

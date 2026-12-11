@@ -11,7 +11,7 @@ import { maskText } from '../shield/mask';
 import { Button } from './Button';
 import { ErrorBanner } from './ErrorBanner';
 import { Input, Select, Textarea } from './Field';
-import { ArrowRightIcon, LockIcon } from './Icons';
+import { ArrowRightIcon, LockIcon, SendIcon } from './Icons';
 
 const SAMPLES = [
   { label: 'Salon (WhatsApp)', text: SALON_RAW, client: 'Priya', business: 'salon', channel: 'whatsapp' as ChannelId, subject: '' },
@@ -21,7 +21,12 @@ const SAMPLES = [
 const LIMIT = 6000;
 
 /** Paste a client request and analyse it with POST /api/analyse (Groq or rules-only on the server). */
-export const AnalyseForm: React.FC<{ compact?: boolean }> = ({ compact = false }) => {
+export const AnalyseForm: React.FC<{
+  compact?: boolean;
+  /** Landing-page hero: one large curved paste box with a round send button. */
+  hero?: boolean;
+  textareaRef?: React.Ref<HTMLTextAreaElement>;
+}> = ({ compact = false, hero = false, textareaRef }) => {
   const { state, dispatch, showToast } = useDemo();
   const navigate = useNavigate();
   const { busy, error, setError, run } = useAction();
@@ -92,14 +97,56 @@ export const AnalyseForm: React.FC<{ compact?: boolean }> = ({ compact = false }
     }
   };
 
+  const submit = () => { if (!busy && text.trim() && !tooLong) run('analyse', () => analyse()); };
+  const revealEl = reveal && (
+    <AnalysisReveal phase={reveal.phase} rawText={reveal.text} ws={reveal.ws}
+      aiMode={reveal.ws?.analysis.mode ?? (health?.ai.mode ?? null)}
+      onOpen={() => { if (reveal.ws) openProject(reveal.ws); }} />
+  );
+
+  if (hero) {
+    return (
+      <>
+        {revealEl}
+        <form className="hero-composer" onSubmit={(e) => { e.preventDefault(); submit(); }}>
+          <div className={`paste-pill ${text.trim() ? 'has-text' : ''}`}>
+            <label htmlFor="hero-paste" className="sr-only">Paste your client message</label>
+            <textarea id="hero-paste" ref={textareaRef} className="paste-input" value={text} rows={3}
+              placeholder="Paste your client message…"
+              onChange={(e) => { setText(e.target.value); setError(null); }}
+              onKeyDown={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); submit(); } }} />
+            <button type="submit" className="paste-send" disabled={!!busy || !text.trim() || tooLong}
+              aria-label={busy === 'analyse' ? 'Analysing message' : 'Analyse message'}>
+              {busy === 'analyse' ? <span className="spinner" aria-hidden="true" /> : <SendIcon />}
+            </button>
+          </div>
+          <div className="hero-composer-meta">
+            <div className="row-tight" role="group" aria-label="Sample messages">
+              <span className="label-mono">Try:</span>
+              {SAMPLES.slice(0, 2).map((s, i) => (
+                <button key={s.label} type="button" className="chip-btn" onClick={() => applySample(i)}>{s.label}</button>
+              ))}
+            </div>
+            <span className={`label-mono ${tooLong ? 'is-error' : ''}`}>
+              <LockIcon size={12} /> {text ? `${text.length.toLocaleString()} / ${LIMIT.toLocaleString()} · ` : ''}Personal details are masked before any AI call
+            </span>
+          </div>
+          <ErrorBanner error={error}
+            action={failedProjectId ? (
+              <div className="row-tight">
+                <Button size="sm" disabled={!!busy} onClick={() => run('analyse', () => analyse('rules_only'))}>Run rules-only analysis</Button>
+                <Button size="sm" onClick={() => navigate(`/projects/${failedProjectId}`)}>Open saved message</Button>
+              </div>
+            ) : undefined} />
+        </form>
+      </>
+    );
+  }
+
   return (
     <>
-    {reveal && (
-      <AnalysisReveal phase={reveal.phase} rawText={reveal.text} ws={reveal.ws}
-        aiMode={reveal.ws?.analysis.mode ?? (health?.ai.mode ?? null)}
-        onOpen={() => { if (reveal.ws) openProject(reveal.ws); }} />
-    )}
-    <form className="stack-4" onSubmit={(e) => { e.preventDefault(); if (!busy && text.trim() && !tooLong) run('analyse', () => analyse()); }}>
+    {revealEl}
+    <form className="stack-4" onSubmit={(e) => { e.preventDefault(); submit(); }}>
       <div className="row-tight" role="group" aria-label="Sample messages">
         <span className="subtle">Try a sample:</span>
         {SAMPLES.map((s, i) => (

@@ -277,3 +277,7 @@ export const INITIAL_AUDIT: AuditEntry[] = [
   { id: 'aud_2', time: '28 Nov 16:10', action: 'Message blocked (R7)', client: 'David', channel: 'whatsapp', result: 'Blocked' },
   { id: 'aud_3', time: '28 Nov 16:12', action: 'Message sent', client: 'David', channel: 'whatsapp', result: 'Approved' },
 ];
+
+/** Guest-mode sample messages (analysed for real, in rules-only mode, when a guest session starts). */
+export const GUEST_BAKERY_RAW =
+  'Hi, I need a website for my bakery in Kothrud. A menu, photos of our cakes and WhatsApp ordering. Something warm and cosy. Budget around INR 30,000, ideally live in a month.';

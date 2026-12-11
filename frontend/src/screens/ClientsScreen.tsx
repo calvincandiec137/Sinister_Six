@@ -116,7 +116,7 @@ export const ClientsScreen: React.FC = () => {
                   text: `Hi, I need a website for my ${selectedClient.business}.`,
                 });
                 showToast('Copied business name');
-                navigate('/');
+                navigate('/new');
               }}
             >
               Use as starting point

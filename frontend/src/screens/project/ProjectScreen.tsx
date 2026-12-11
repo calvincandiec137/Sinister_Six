@@ -4,6 +4,8 @@ import { api, ApiError } from '../../api/client';
 import { useAction } from '../../api/useAsync';
 import type { Workspace } from '../../types/api';
 import { useDemo } from '../../store/demoStore';
+import { useAccount } from '../../store/account';
+import { LockedPanel } from '../../components/RequireAccount';
 import { canonicalDecisions, canonicalProgress, checklistProgress } from '../../lib/readiness';
 import { Badge } from '../../components/Badge';
 import { Banner } from '../../components/Banner';
@@ -32,12 +34,16 @@ const TABS: { id: TabId; label: string }[] = [
   { id: 'history', label: 'History' },
 ];
 
+/** Without an account: review, questions and reply follow-ups only. */
+const GATED_TABS: TabId[] = ['scope', 'brief', 'history'];
+
 export const ProjectScreen: React.FC = () => {
   const { projectId } = useParams<{ projectId: string }>();
   const pid = Number(projectId);
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
   const { dispatch, showToast } = useDemo();
+  const { locked } = useAccount();
   const [ws, setWs] = useState<Workspace | null>(null);
   const [loadError, setLoadError] = useState<Error | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -84,7 +90,7 @@ export const ProjectScreen: React.FC = () => {
     return (
       <EmptyState title="This project isn't in your database"
         body="The link may come from an earlier session or a different database. Start a new brief from a client message, or pick a project from the dashboard."
-        action={<div className="row"><Button variant="primary" onClick={() => navigate('/')}>New brief</Button><Button onClick={() => navigate('/dashboard')}>Dashboard</Button></div>} />
+        action={<div className="row"><Button variant="primary" onClick={() => navigate('/new')}>New brief</Button><Button onClick={() => navigate('/dashboard')}>Dashboard</Button></div>} />
     );
   }
   if (loadError && !ws) {
@@ -116,6 +122,7 @@ export const ProjectScreen: React.FC = () => {
       t.id === 'review' && openItems ? `${t.label} · ${openItems} open`
       : t.id === 'ask' && pendingApprovals ? `${t.label} · ${pendingApprovals}`
       : t.id === 'replies' && pendingProposals ? `${t.label} · ${pendingProposals}`
+      : locked && GATED_TABS.includes(t.id) ? `${t.label} · locked`
       : t.id === 'scope' && openFindings ? `${t.label} · ${openFindings}`
       : t.label,
   }));
@@ -193,9 +200,15 @@ export const ProjectScreen: React.FC = () => {
           {tab === 'review' && <ReviewTab />}
           {tab === 'ask' && <AskTab />}
           {tab === 'replies' && <RepliesTab />}
-          {tab === 'scope' && <ScopeTab />}
-          {tab === 'brief' && <BriefTab />}
-          {tab === 'history' && <TimelineTab />}
+          {locked && GATED_TABS.includes(tab) ? (
+            <LockedPanel what={tab === 'scope' ? 'Scope checks' : tab === 'brief' ? 'The brief document' : 'Change history'} />
+          ) : (
+            <>
+              {tab === 'scope' && <ScopeTab />}
+              {tab === 'brief' && <BriefTab />}
+              {tab === 'history' && <TimelineTab />}
+            </>
+          )}
         </div>
       </div>
       {settingsOpen && <SettingsModal open onClose={() => setSettingsOpen(false)} />}

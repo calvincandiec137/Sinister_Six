@@ -4,6 +4,8 @@ import { api } from '../api/client';
 import type { Dashboard, DashboardProject } from '../types/api';
 import { formatTime } from '../lib/text';
 import { ApprovalCard } from '../components/ApprovalCard';
+import { DashboardAnalytics } from '../components/DashboardAnalytics';
+import { useAccount } from '../store/account';
 import { Badge, SeverityBadge } from '../components/Badge';
 import { Button } from '../components/Button';
 import { EmptyState } from '../components/EmptyState';
@@ -57,6 +59,7 @@ function attention(p: DashboardProject): number {
 
 export const DashboardScreen: React.FC = () => {
   const navigate = useNavigate();
+  const { kind } = useAccount();
   const [data, setData] = useState<Dashboard | null>(null);
   const [error, setError] = useState<Error | null>(null);
 
@@ -90,9 +93,13 @@ export const DashboardScreen: React.FC = () => {
       <PageHeader
         title="Dashboard"
         subtitle={t ? summary : 'Loading…'}
-        actions={<Button variant="primary" onClick={() => navigate('/')}>New brief <ArrowRightIcon /></Button>}
+        actions={<Button variant="primary" onClick={() => navigate('/new')}>New brief <ArrowRightIcon /></Button>}
       />
       <ErrorBanner error={error} action={<Button size="sm" onClick={load}>Retry</Button>} />
+      {kind === 'guest' && (
+        <p className="guest-note" role="note">Guest ID: Priya, Rohan and Neha are sample clients. Their messages were analysed on the server in rules-only mode.</p>
+      )}
+      {data && <DashboardAnalytics data={data} needsYou={needs.length} />}
 
       <div className="dash-grid">
         <div className="stack-5">
@@ -108,7 +115,7 @@ export const DashboardScreen: React.FC = () => {
             )}
             {data && projects.length === 0 && (
               <EmptyState title="No projects yet" body="Paste a client message to create your first brief."
-                action={<Button variant="primary" onClick={() => navigate('/')}>New brief</Button>} />
+                action={<Button variant="primary" onClick={() => navigate('/new')}>New brief</Button>} />
             )}
             {projects.length > 0 && (
               <div className="ledger">
