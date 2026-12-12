@@ -63,7 +63,7 @@ export const DraftPanel: React.FC = () => {
   const edited = variant ? isEdited(variant.body, current) : false;
   const policyErr = error instanceof ApiError && error.code === 'POLICY_BLOCKED' ? (error.details as PolicyVerdict) : null;
   // A sent message belongs to an earlier round once a new draft round exists: don't show it as the current state.
-  const newRoundAfterSend = latest?.status === 'sent_manually' && round?.status === 'draft' && !draft;
+  const newRoundAfterSend = (latest?.status === 'sent_manually' || latest?.status === 'sent') && round?.status === 'draft' && !draft;
   const stage = newRoundAfterSend ? 'none' : approvalStage(latest, !!draft, !!draft && latest?.draft_id !== draft.draft_id);
 
   const submit = () => run('submit', async () => {
@@ -158,7 +158,7 @@ export const DraftPanel: React.FC = () => {
                 <Button variant="primary" disabled={!!busy || !current.trim() || (!edited && !variant.verdict.allowed)} onClick={submit}>
                   {busy === 'submit' ? 'Submitting…' : 'Send for approval'}
                 </Button>
-                <span className="subtle">Approval is a separate step. BriefReady never sends anything.</span>
+                <span className="subtle">Approval is separate. Approved Gmail drafts can be sent here; WhatsApp remains manual.</span>
               </div>
             </>
           )}

@@ -16,6 +16,7 @@ import { PageHeader, Skeleton } from '../components/Layout';
 import { BriefMap } from '../components/BriefMap';
 import { canonicalDecisions, canonicalProgress } from '../lib/readiness';
 import type { Workspace } from '../types/api';
+import { GmailIntegrationPanel } from '../components/GmailIntegrationPanel';
 
 /** Context for the selected (simulated) thread. A linked project shows its REAL brief state. */
 const InboxContext: React.FC<{ name?: string; business?: string; projectId?: number; channel?: Channel }> = ({ name, business, projectId, channel }) => {
@@ -188,10 +189,12 @@ export const InboxScreen: React.FC = () => {
   return (
     <div className="stack-5">
       <PageHeader
-        eyebrow={<>Inbox <Badge tone="neutral">Simulated demo data</Badge></>}
+        eyebrow={<>Inbox <Badge tone="neutral">WhatsApp demo threads</Badge></>}
         title={STRINGS.inbox.title}
-        subtitle="Read sample client conversations and turn a client message into a real, saved brief. Replies here are simulated; nothing is sent."
+        subtitle="Synced Gmail appears below. The WhatsApp conversations further down are sample data; their replies are simulated."
       />
+
+      <GmailIntegrationPanel showMessages />
 
       <div className="inbox-3">
         <div className="stack-4">

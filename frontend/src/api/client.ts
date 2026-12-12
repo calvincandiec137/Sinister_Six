@@ -1,6 +1,6 @@
 // Real API client. All state-changing operations go through the backend; nothing is mocked.
 import type {
-  ApiErrorBody, Approval, Brief, ChannelId, Dashboard, DraftResponse, Health, MissingItem, QuoteProposal, Registry,
+  ApiErrorBody, Approval, Brief, ChannelId, Dashboard, DraftResponse, GmailConnectionStatus, GmailMessage, GmailSendResult, Health, InboxNotifications, MissingItem, QuoteProposal, Registry,
   Status, TimelineEvent, Workspace,
 } from '../types/api';
 
@@ -81,11 +81,24 @@ export interface DecisionUpdate {
 
 export const api = {
   health: () => request<Health>('GET', '/api/health'),
+  gmailStatus: () => request<GmailConnectionStatus>('GET', '/api/integrations/gmail/status'),
+  gmailConnect: () => request<{ authorization_url: string }>('POST', '/api/integrations/gmail/connect'),
+  gmailDisconnect: () => request<GmailConnectionStatus>('POST', '/api/integrations/gmail/disconnect'),
+  gmailSync: () => request<{ threads_checked: number; messages_checked: number; filter_keywords?: string[]; filter_scope?: string; messages_added: number; messages_updated: number; last_sync_at: string }>('POST', '/api/integrations/gmail/sync'),
+  gmailMessages: (limit = 50) => request<GmailMessage[]>('GET', `/api/integrations/gmail/messages?limit=${limit}`),
+  gmailNotifications: (unread = true) => request<InboxNotifications>('GET', `/api/integrations/gmail/notifications?unread=${unread}`),
+  markGmailNotificationRead: (id: number) => request<{ ok: boolean }>('POST', `/api/integrations/gmail/notifications/${id}/read`),
+  gmailReply: (messageId: number, body: string, requestId: string) =>
+    request<GmailSendResult>('POST', `/api/integrations/gmail/messages/${messageId}/reply`, { body, request_id: requestId }),
+  gmailResolveSend: (sendId: number, choice: 'ALLOW_ONCE' | 'DENY_ONCE') =>
+    request<GmailSendResult>('POST', `/api/integrations/gmail/sends/${sendId}/google-approval`, { choice }),
+  sendApprovedGmail: (approvalId: number) =>
+    request<GmailSendResult>('POST', `/api/approvals/${approvalId}/send-gmail`),
   registry: () => request<Registry>('GET', '/api/registry'),
   dashboard: () => request<Dashboard>('GET', '/api/dashboard'),
   project: (id: number) => request<Workspace>('GET', `/api/projects/${id}`),
   analyse: (body: {
-    text?: string; project_id?: number; client_name?: string; business?: string; project_name?: string;
+    text?: string; project_id?: number; gmail_message_id?: number; client_name?: string; contact_email?: string | null; business?: string; project_name?: string;
     channel?: ChannelId; thread_subject?: string | null; mode?: 'auto' | 'rules_only';
   }) => request<Workspace>('POST', '/api/analyse', body),
   patchProject: (id: number, body: Record<string, unknown>) => request<Workspace>('PATCH', `/api/projects/${id}`, body),

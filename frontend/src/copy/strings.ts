@@ -4,7 +4,7 @@ export const DEMO_TODAY_KEY = '2026-12-10';
 export const DEMO_TIME_SHORT = '10 Dec 14:00';
 
 export const STRINGS = {
-  topStrip: 'Briefs, drafts and approvals are saved on the server. Inbox, clients and connections are simulated demo data. Nothing is ever sent.',
+  topStrip: 'Briefs, drafts and approvals are saved on the server. Gmail can be connected for reviewed in-app replies; WhatsApp and sample conversations remain simulated.',
   killSwitchBanner: 'All messaging is paused. Reading and sending are turned off.',
   storageWarning: 'Browser storage is blocked. Changes stay in memory for this tab only.',
   appName: 'BriefReady',
@@ -37,6 +37,6 @@ export const STRINGS = {
   },
   security: {
     title: 'Connections and security',
-    subtitle: 'Manage simulated channels, privacy masking, and the audit log.',
+    subtitle: 'Connect Gmail, review messaging controls, and inspect privacy masking and the audit log.',
   },
 } as const;

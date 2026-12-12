@@ -153,11 +153,12 @@ export interface Approval {
   final_text: string;
   edited: boolean;
   policy: PolicyVerdict;
-  status: 'pending' | 'approved' | 'rejected' | 'sent_manually';
+  status: 'pending' | 'approved' | 'rejected' | 'sent_manually' | 'sent';
   created_at: string;
   decided_at: string | null;
   project_name?: string | null;
   client_name?: string | null;
+  recipient?: string | null;
 }
 
 export interface Workspace {
@@ -176,7 +177,7 @@ export interface Workspace {
     created_at: string;
     updated_at: string;
   };
-  client: { id: number; name: string; business: string };
+  client: { id: number; name: string; business: string; contact_email: string | null };
   analysis: {
     status: 'pending' | 'done' | 'failed';
     mode: 'ai' | 'rules_only' | null;
@@ -327,4 +328,49 @@ export interface ApiErrorBody {
   message: string;
   details?: unknown;
   retry_after_seconds?: number;
+}
+
+export interface GmailConnectionStatus {
+  configured: boolean;
+  connected: boolean;
+  status: 'connected' | 'needs_reauth' | 'disconnected';
+  account_email: string | null;
+  last_sync_at: string | null;
+  mcp_endpoint: string;
+  push_notifications_enabled: boolean;
+}
+
+export interface GmailMessage {
+  id: number;
+  project_id: number | null;
+  provider_message_id: string;
+  thread_id: string;
+  direction: 'inbound' | 'outbound';
+  sender: string;
+  recipients: string[];
+  subject: string;
+  snippet: string;
+  body_text: string;
+  received_at: string | null;
+  is_unread: boolean;
+  labels: string[];
+  gmail_url: string | null;
+}
+
+export interface InboxNotifications {
+  unread_count: number;
+  items: { id: number; gmail_message_id: number; title: string; preview: string; created_at: string; read: boolean }[];
+}
+
+export interface GmailSendResult {
+  id: number;
+  status: 'awaiting_google_approval' | 'sending' | 'sent' | 'failed' | 'unknown';
+  recipient: string;
+  subject: string;
+  body: string;
+  provider_message_id: string | null;
+  provider_thread_id: string | null;
+  error_code?: string | null;
+  requires_google_approval: boolean;
+  google_approval?: { message: string; question: string; options: { value: 'ALLOW_ONCE' | 'DENY_ONCE'; label: string }[] };
 }

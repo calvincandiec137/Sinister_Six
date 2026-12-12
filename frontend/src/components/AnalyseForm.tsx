@@ -2,16 +2,18 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api, ApiError } from '../api/client';
 import { useAction } from '../api/useAsync';
-import type { ChannelId, Workspace } from '../types/api';
+import type { ChannelId, GmailConnectionStatus, GmailMessage, Workspace } from '../types/api';
 import { useHealth } from '../api/useHealth';
 import { AnalysisReveal, revealDuration } from './AnalysisReveal';
 import { useDemo } from '../store/demoStore';
 import { BAKERY_RAW, GYM_RAW, SALON_RAW } from '../mock/fixtures';
 import { maskText } from '../shield/mask';
+import { Badge } from './Badge';
 import { Button } from './Button';
 import { ErrorBanner } from './ErrorBanner';
 import { Input, Select, Textarea } from './Field';
 import { ArrowRightIcon, LockIcon, SendIcon } from './Icons';
+import { GmailReplyAction } from './GmailIntegrationPanel';
 
 const SAMPLES = [
   { label: 'Salon (WhatsApp)', text: SALON_RAW, client: 'Priya', business: 'salon', channel: 'whatsapp' as ChannelId, subject: '' },
@@ -26,15 +28,23 @@ export const AnalyseForm: React.FC<{
   /** Landing-page hero: one large curved paste box with a round send button. */
   hero?: boolean;
   textareaRef?: React.Ref<HTMLTextAreaElement>;
-}> = ({ compact = false, hero = false, textareaRef }) => {
+  showGmailMessages?: boolean;
+}> = ({ compact = false, hero = false, textareaRef, showGmailMessages = false }) => {
   const { state, dispatch, showToast } = useDemo();
   const navigate = useNavigate();
   const { busy, error, setError, run } = useAction();
   const [text, setText] = useState(state.pastePrefill || '');
   const [clientName, setClientName] = useState('');
+  const [clientEmail, setClientEmail] = useState('');
   const [business, setBusiness] = useState('');
   const [channel, setChannel] = useState<ChannelId>('whatsapp');
   const [subject, setSubject] = useState('');
+  const [selectedGmailMessageId, setSelectedGmailMessageId] = useState<number | null>(null);
+  const [gmailStatus, setGmailStatus] = useState<GmailConnectionStatus | null>(null);
+  const [gmailMessages, setGmailMessages] = useState<GmailMessage[]>([]);
+  const [gmailLoading, setGmailLoading] = useState(false);
+  const [gmailBusy, setGmailBusy] = useState(false);
+  const [gmailError, setGmailError] = useState<string | null>(null);
   const [failedProjectId, setFailedProjectId] = useState<number | null>(null);
   const [reveal, setReveal] = useState<{ phase: 'working' | 'done'; text: string; ws: Workspace | null } | null>(null);
   const { health } = useHealth();
@@ -62,6 +72,25 @@ export const AnalyseForm: React.FC<{
     }
   }, [state.pastePrefill, dispatch]);
 
+  const loadGmailMessages = useCallback(async () => {
+    setGmailLoading(true);
+    setGmailError(null);
+    try {
+      const status = await api.gmailStatus();
+      setGmailStatus(status);
+      if (status.connected) setGmailMessages(await api.gmailMessages(100));
+      else setGmailMessages([]);
+    } catch (err) {
+      setGmailError(err instanceof Error ? err.message : 'Could not load Gmail messages.');
+    } finally {
+      setGmailLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (showGmailMessages) void loadGmailMessages();
+  }, [showGmailMessages, loadGmailMessages]);
+
   const shield = useMemo(() => maskText(text, state.policy.mask), [text, state.policy.mask]);
   const tooLong = text.length > LIMIT;
 
@@ -69,11 +98,39 @@ export const AnalyseForm: React.FC<{
     const s = SAMPLES[i];
     setText(s.text);
     setClientName(s.client);
+    setClientEmail('');
+    setSelectedGmailMessageId(null);
     setBusiness(s.business);
     setChannel(s.channel);
     setSubject(s.subject);
     setError(null);
     setFailedProjectId(null);
+  };
+
+  const useGmailMessage = (message: GmailMessage) => {
+    const address = message.sender.match(/<([^>]+)>/)?.[1]?.trim() ?? message.sender.trim();
+    const displayName = message.sender.replace(/<[^>]+>/, '').replace(/["']/g, '').trim();
+    setText(message.body_text || message.snippet);
+    setClientName(displayName || address || 'Client');
+    setClientEmail(address);
+    setChannel('gmail');
+    setSubject(message.subject);
+    setSelectedGmailMessageId(message.id);
+    setFailedProjectId(null);
+    setError(null);
+  };
+
+  const syncGmailMessages = async () => {
+    setGmailBusy(true);
+    setGmailError(null);
+    try {
+      await api.gmailSync();
+      await loadGmailMessages();
+    } catch (err) {
+      setGmailError(err instanceof Error ? err.message : 'Could not sync Gmail messages.');
+    } finally {
+      setGmailBusy(false);
+    }
   };
 
   const analyse = async (mode: 'auto' | 'rules_only' = 'auto') => {
@@ -82,7 +139,9 @@ export const AnalyseForm: React.FC<{
     try {
       const ws = await (failedProjectId && mode === 'rules_only'
         ? api.analyse({ project_id: failedProjectId, mode })
-        : api.analyse({ text, client_name: clientName.trim() || 'Client', business, channel, thread_subject: subject || null, mode }));
+        : api.analyse({ text, gmail_message_id: selectedGmailMessageId ?? undefined,
+            client_name: clientName.trim() || 'Client', contact_email: clientEmail.trim() || null,
+            business, channel, thread_subject: subject || null, mode }));
       setFailedProjectId(null);
       dispatch({ type: 'SET_LAST_PROJECT', projectId: ws.project.id });
       showToast(ws.analysis.mode === 'ai' ? 'Request analysed with AI' : 'Request analysed with rules only');
@@ -147,12 +206,73 @@ export const AnalyseForm: React.FC<{
     <>
     {revealEl}
     <form className="stack-4" onSubmit={(e) => { e.preventDefault(); submit(); }}>
-      <div className="row-tight" role="group" aria-label="Sample messages">
-        <span className="subtle">Try a sample:</span>
-        {SAMPLES.map((s, i) => (
-          <Button key={s.label} size="sm" onClick={() => applySample(i)}>{s.label}</Button>
-        ))}
-      </div>
+      {showGmailMessages && (
+        <section className="stack-3" aria-label="Synced Gmail messages">
+          <div className="row-between">
+            <div className="stack-1">
+              <h2 className="section-label">Start from a Gmail message</h2>
+              <span className="subtle">Choose a synced client email to create a brief, or reply to it here.</span>
+            </div>
+            <div className="row-tight">
+              {gmailStatus?.connected ? (
+                <Button size="sm" disabled={gmailBusy || gmailLoading} onClick={() => void syncGmailMessages()}>
+                  {gmailBusy ? 'Syncing…' : 'Sync Gmail'}
+                </Button>
+              ) : gmailStatus?.configured ? (
+                <Button size="sm" variant="primary" disabled={gmailLoading} onClick={async () => {
+                  try { window.location.assign((await api.gmailConnect()).authorization_url); }
+                  catch (err) { setGmailError(err instanceof Error ? err.message : 'Could not connect Gmail.'); }
+                }}>Connect Gmail</Button>
+              ) : null}
+            </div>
+          </div>
+          {gmailError && <ErrorBanner error={new Error(gmailError)} />}
+          {gmailLoading ? <p className="subtle" role="status">Loading connected Gmail messages…</p> : null}
+          {gmailStatus && !gmailStatus.configured && <p className="subtle">Gmail is not configured on this backend yet.</p>}
+          {gmailStatus?.connected && <p className="subtle">Connected account: {gmailStatus.account_email}</p>}
+          {gmailStatus?.status === 'needs_reauth' && <p className="subtle">Reconnect Gmail to load messages.</p>}
+          {gmailStatus?.connected && !gmailLoading && gmailMessages.filter((m) => m.direction === 'inbound').length === 0 && (
+            <p className="subtle">No synced Gmail messages yet. Sync Gmail to check for recent client email.</p>
+          )}
+          {gmailStatus?.connected && gmailMessages.filter((m) => m.direction === 'inbound').map((message) => (
+            <details key={message.id} className="br-card br-card-sm stack-2">
+              <summary style={{ cursor: 'pointer' }}>
+                <span className="row-between">
+                  <span className="stack-1">
+                    <strong>{message.subject || '(no subject)'}</strong>
+                    <span className="subtle">{message.sender}{message.received_at ? ` · ${new Date(message.received_at).toLocaleString()}` : ''}</span>
+                  </span>
+                  {message.is_unread && <Badge tone="violet">Unread</Badge>}
+                </span>
+                <span className="subtle">{message.snippet}</span>
+              </summary>
+              <div className="row-tight">
+                {message.project_id ? (
+                  <Button size="sm" onClick={() => navigate(`/projects/${message.project_id}`)}>Open linked brief</Button>
+                ) : (
+                  <Button size="sm" variant="primary" onClick={() => useGmailMessage(message)}>
+                    {selectedGmailMessageId === message.id ? 'Selected for this brief' : 'Use this email for a new brief'}
+                  </Button>
+                )}
+                {message.gmail_url && <a href={message.gmail_url} target="_blank" rel="noreferrer">Open in Gmail</a>}
+              </div>
+              <details>
+                <summary className="subtle">View full email</summary>
+                <pre style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', font: 'inherit' }}>{message.body_text || message.snippet}</pre>
+              </details>
+              <GmailReplyAction message={message} onSent={() => { void loadGmailMessages(); }} />
+            </details>
+          ))}
+        </section>
+      )}
+      {!showGmailMessages && (
+        <div className="row-tight" role="group" aria-label="Sample messages">
+          <span className="subtle">Try a sample:</span>
+          {SAMPLES.map((s, i) => (
+            <Button key={s.label} size="sm" onClick={() => applySample(i)}>{s.label}</Button>
+          ))}
+        </div>
+      )}
       <Textarea id="home-paste-textarea" label="Client message" value={text} rows={compact ? 5 : 7}
         onChange={(e) => { setText(e.target.value); setError(null); }}
         placeholder="Paste the client's message, e.g. “Build a modern website for my business. I need it quickly.”" />
@@ -172,8 +292,11 @@ export const AnalyseForm: React.FC<{
               <option value="gmail">Gmail</option>
             </Select>
             {channel === 'gmail' && (
-              <Input id="new-subject" label="Existing email thread subject" value={subject} onChange={(e) => setSubject(e.target.value)}
-                hint="Drafts reuse this subject exactly." />
+              <>
+                <Input id="new-client-email" label="Client email address" value={clientEmail} onChange={(e) => setClientEmail(e.target.value)} placeholder="client@example.com" />
+                <Input id="new-subject" label="Existing email thread subject" value={subject} onChange={(e) => setSubject(e.target.value)}
+                  hint="Drafts reuse this subject exactly." />
+              </>
             )}
           </div>
           </div>
@@ -187,8 +310,11 @@ export const AnalyseForm: React.FC<{
             <option value="gmail">Gmail</option>
           </Select>
           {channel === 'gmail' && (
-            <Input id="new-subject" label="Existing email thread subject" value={subject} onChange={(e) => setSubject(e.target.value)}
-              hint="Drafts reuse this subject exactly." />
+            <>
+              <Input id="new-client-email" label="Client email address" value={clientEmail} onChange={(e) => setClientEmail(e.target.value)} placeholder="client@example.com" />
+              <Input id="new-subject" label="Existing email thread subject" value={subject} onChange={(e) => setSubject(e.target.value)}
+                hint="Drafts reuse this subject exactly." />
+            </>
           )}
         </div>
       )}

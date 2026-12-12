@@ -25,12 +25,12 @@ export const NewBriefScreen: React.FC = () => (
     <PageHeader
       eyebrow="Workspace · Intake"
       title="New brief"
-      subtitle="Paste a client message. BriefReady shows what was said, what is unclear, and what is still missing."
+      subtitle="Choose a synced Gmail message or paste a client request. BriefReady shows what was said, what is unclear, and what is still missing."
     />
 
     <div className="new-brief-layout">
       <div className="card-plain">
-        <AnalyseForm />
+        <AnalyseForm showGmailMessages />
       </div>
 
       <aside className="stack-4" aria-label="How analysis works">

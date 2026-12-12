@@ -22,7 +22,9 @@ export function nextAction(ws: Workspace): NextAction {
     return { label: 'Review approval', target: 'ask', hint: 'A message is waiting for your approval.' };
   }
   if (latest?.status === 'approved') {
-    return { label: 'Copy and mark sent', target: 'ask', hint: 'Approved. Send it yourself, then mark it as sent.' };
+    return latest.channel === 'gmail'
+      ? { label: 'Send approved email', target: 'ask', hint: 'Review the recipient and send it through Gmail.' }
+      : { label: 'Copy and mark sent', target: 'ask', hint: 'Approved. Send it yourself, then mark it as sent.' };
   }
   const round = ws.question_round;
   if (round?.status === 'draft' && round.questions.some((q) => q.selected) && !ws.readiness.ready_to_build) {

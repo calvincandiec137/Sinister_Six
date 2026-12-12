@@ -18,6 +18,7 @@ export const SettingsModal: React.FC<{ open: boolean; onClose: () => void }> = (
   const { busy, error, run } = useAction();
   const [channel, setChannel] = useState<ChannelId>(ws.project.channel);
   const [subject, setSubject] = useState(ws.project.thread_subject ?? '');
+  const [clientEmail, setClientEmail] = useState(ws.client.contact_email ?? '');
   const [signature, setSignature] = useState(ws.project.signature ?? '');
   const [confirmDelete, setConfirmDelete] = useState(false);
 
@@ -25,7 +26,7 @@ export const SettingsModal: React.FC<{ open: boolean; onClose: () => void }> = (
     <Modal open={open} title="Project settings" onClose={onClose}
       footer={<>
         <Button variant="primary" disabled={!!busy} onClick={() => run('settings', async () => {
-          update(await api.patchProject(ws.project.id, { channel, thread_subject: subject, signature }));
+          update(await api.patchProject(ws.project.id, { channel, thread_subject: subject, signature, contact_email: clientEmail }));
           showToast('Settings saved');
           onClose();
         })}>{busy === 'settings' ? 'Saving…' : 'Save settings'}</Button>
@@ -39,6 +40,7 @@ export const SettingsModal: React.FC<{ open: boolean; onClose: () => void }> = (
           </Select>
           {channel === 'gmail' && (
             <>
+              <Input id="ov-client-email" label="Client email address" value={clientEmail} onChange={(e) => setClientEmail(e.target.value)} placeholder="client@example.com" />
               <Input id="ov-subject" label="Existing thread subject" value={subject} onChange={(e) => setSubject(e.target.value)} hint="Used exactly in Gmail drafts." />
               <Textarea id="ov-signature" label="Email signature" value={signature} rows={3} onChange={(e) => setSignature(e.target.value)} />
             </>
