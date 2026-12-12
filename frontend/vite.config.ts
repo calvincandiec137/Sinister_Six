@@ -9,7 +9,7 @@ export default defineConfig({
   plugins: [react()],
   server: {
     proxy: {
-      '/api': { target: process.env.BRIEFREADY_API_URL ?? 'http://127.0.0.1:8000', changeOrigin: true },
+      '/api': { target: process.env.BACKEND_URL ?? process.env.BRIEFREADY_API_URL ?? 'http://127.0.0.1:8000', changeOrigin: true },
     },
   },
   test: {
