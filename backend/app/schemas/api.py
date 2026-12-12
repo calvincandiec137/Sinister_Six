@@ -1,6 +1,7 @@
 """Request and response schemas for the public API (appear in OpenAPI at /docs)."""
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -160,11 +161,12 @@ class ApprovalOut(Resp):
     final_text: str
     edited: bool
     policy: dict[str, Any]
-    status: Literal["pending", "approved", "rejected", "sent_manually"]
+    status: Literal["pending", "approved", "rejected", "sent_manually", "sent"]
     created_at: str
     decided_at: str | None
     project_name: str | None = None
     client_name: str | None = None
+    recipient: str | None = None
 
 
 class ProjectInfo(Resp):
@@ -211,7 +213,9 @@ class Workspace(Resp):
 
 class AnalyseRequest(Req):
     project_id: int | None = Field(default=None, description="Retry analysis of an existing project's saved request.")
+    gmail_message_id: int | None = Field(default=None, description="Create this brief from a synced Gmail message.")
     client_name: str = Field(default="Client", max_length=120)
+    contact_email: str | None = Field(default=None, max_length=255)
     business: str = Field(default="", max_length=120)
     project_name: str | None = Field(default=None, max_length=200)
     channel: Channel = "whatsapp"
@@ -297,6 +301,7 @@ class ProjectPatch(Req):
     channel: Channel | None = None
     thread_subject: str | None = Field(default=None, max_length=300)
     signature: str | None = Field(default=None, max_length=1000)
+    contact_email: str | None = Field(default=None, max_length=255)
     project_type: str | None = None
     clear_project_type: bool = False
 
@@ -337,6 +342,15 @@ class ApprovalSubmit(Req):
 
 class ApprovalDecision(Req):
     action: Literal["approve", "reject", "mark_sent"]
+
+
+class GmailReplyRequest(Req):
+    body: str = Field(min_length=1, max_length=8000)
+    request_id: str = Field(min_length=16, max_length=64, description="Client-generated idempotency key for this explicit send click.")
+
+
+class GmailGoogleApproval(Req):
+    choice: Literal["ALLOW_ONCE", "DENY_ONCE"]
 
 
 class FindingAction(Req):
@@ -410,3 +424,48 @@ class QuoteOut(Resp):
     definition_of_done: str
     markdown: str
     html: str
+
+
+class PolicySettingsRequest(Req):
+    policy: dict[str, Any]
+
+
+class PolicyTestRequest(Req):
+    channel: Channel
+    message: str = Field(min_length=1, max_length=8000)
+    policy: dict[str, Any] | None = None
+    thread: list[dict[str, str]] = Field(default_factory=list)
+
+
+class PolicyClient(Req):
+    id: str = Field(min_length=1, max_length=120)
+    timezone: str = "UTC"
+    technical: bool = False
+
+
+class PolicyThreadItem(Req):
+    from_: Literal["client", "freelancer"] = Field(alias="from")
+    text: str = Field(max_length=8000)
+
+
+class PolicyAgentDraftRequest(Req):
+    channel: Channel
+    client: PolicyClient
+    thread: list[PolicyThreadItem]
+    messages_sent_today: int = Field(default=0, ge=0)
+    followups_sent: int = Field(default=0, ge=0)
+    last_client_reply_at: datetime | None = None
+    last_outbound_at: datetime | None = None
+    now: datetime | None = None
+
+
+class PolicyAgentDraftResponse(Resp):
+    brief: dict[str, str | None]
+    completeness: dict[str, int]
+    draft: str
+    questions_asked: list[str]
+    status: Literal[
+        "awaiting_approval", "sent", "held_quiet_hours", "held_rate_limit",
+        "handed_back", "complete", "needs_approval",
+    ]
+    send_after: str | None

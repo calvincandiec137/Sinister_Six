@@ -46,6 +46,8 @@ class FakeProvider:
         base = purpose.split(":")[0]
         queue = self.responses.get(purpose) or self.responses.get(base)
         if not queue:
+            if base == "policy_guardrail":
+                return json.dumps({"rule": None, "reason": ""})
             raise LLMUnavailable(f"no scripted response for {purpose}")
         item = queue.pop(0)
         if isinstance(item, Exception):

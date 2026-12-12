@@ -43,16 +43,48 @@ class Settings:
     rate_limit_per_minute: int = 20
     max_input_chars: int = 6000
     auto_migrate: bool = True
+    gmail_client_id: str | None = None
+    gmail_client_secret: str | None = None
+    gmail_redirect_uri: str = "http://127.0.0.1:8000/api/integrations/gmail/callback"
+    gmail_token_encryption_key: str | None = None
+    gmail_mcp_url: str = "https://gmailmcp.googleapis.com/mcp/v1"
+    frontend_url: str = "http://localhost:5173"
+    gmail_pubsub_topic: str | None = None
+    gmail_pubsub_audience: str | None = None
+    gmail_pubsub_service_account: str | None = None
 
     @property
     def llm_configured(self) -> bool:
         return self.llm_enabled and bool(self.groq_api_key)
 
+    @property
+    def gmail_configured(self) -> bool:
+        return bool(self.gmail_client_id and self.gmail_client_secret and self.gmail_token_encryption_key)
+
 
 @lru_cache(maxsize=1)
 def get_settings() -> Settings:
     _load_dotenv(BACKEND_DIR / ".env")
-    default_db = f"sqlite:///{(BACKEND_DIR / 'briefready.db').as_posix()}"
+    is_vercel = _bool("VERCEL", False)
+    vercel_host = (os.environ.get("VERCEL_PROJECT_PRODUCTION_URL") or os.environ.get("VERCEL_URL") or "").strip()
+    default_db = "sqlite:////tmp/briefready.db" if is_vercel else f"sqlite:///{(BACKEND_DIR / 'briefready.db').as_posix()}"
+    default_redirect = (
+        f"https://{vercel_host}/api/integrations/gmail/callback"
+        if vercel_host
+        else "http://127.0.0.1:8000/api/integrations/gmail/callback"
+    )
+    default_frontend = "" if is_vercel else "http://localhost:5173"
+    cors = [
+        o.strip()
+        for o in os.environ.get(
+            "BRIEFREADY_CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173"
+        ).split(",")
+        if o.strip()
+    ]
+    if vercel_host:
+        vercel_origin = f"https://{vercel_host}"
+        if vercel_origin not in cors:
+            cors.append(vercel_origin)
     return Settings(
         database_url=os.environ.get("DATABASE_URL", default_db),
         groq_api_key=(os.environ.get("GROQ_API_KEY") or "").strip() or None,
@@ -62,14 +94,17 @@ def get_settings() -> Settings:
         llm_max_retries=int(os.environ.get("BRIEFREADY_LLM_MAX_RETRIES", "2")),
         llm_output_mode=os.environ.get("BRIEFREADY_LLM_OUTPUT_MODE", "auto").strip().lower(),
         auth_mode=os.environ.get("BRIEFREADY_AUTH_MODE", "dev").strip().lower(),
-        cors_origins=[
-            o.strip()
-            for o in os.environ.get(
-                "BRIEFREADY_CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173"
-            ).split(",")
-            if o.strip()
-        ],
+        cors_origins=cors,
         rate_limit_per_minute=int(os.environ.get("BRIEFREADY_RATE_LIMIT_PER_MINUTE", "20")),
         max_input_chars=int(os.environ.get("BRIEFREADY_MAX_INPUT_CHARS", "6000")),
         auto_migrate=_bool("BRIEFREADY_AUTO_MIGRATE", True),
+        gmail_client_id=(os.environ.get("GMAIL_CLIENT_ID") or "").strip() or None,
+        gmail_client_secret=(os.environ.get("GMAIL_CLIENT_SECRET") or "").strip() or None,
+        gmail_redirect_uri=os.environ.get("GMAIL_REDIRECT_URI", default_redirect).strip(),
+        gmail_token_encryption_key=(os.environ.get("GMAIL_TOKEN_ENCRYPTION_KEY") or "").strip() or None,
+        gmail_mcp_url=os.environ.get("GMAIL_MCP_URL", "https://gmailmcp.googleapis.com/mcp/v1").strip(),
+        frontend_url=(os.environ.get("BRIEFREADY_FRONTEND_URL") or os.environ.get("FRONTEND_URL") or default_frontend).strip().rstrip("/"),
+        gmail_pubsub_topic=(os.environ.get("GMAIL_PUBSUB_TOPIC") or "").strip() or None,
+        gmail_pubsub_audience=(os.environ.get("GMAIL_PUBSUB_AUDIENCE") or "").strip() or None,
+        gmail_pubsub_service_account=(os.environ.get("GMAIL_PUBSUB_SERVICE_ACCOUNT") or "").strip() or None,
     )

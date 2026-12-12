@@ -17,7 +17,7 @@ function dec(id: string, status: Decision['status'], kind: Decision['kind'] = 'c
 function ws(over: Partial<Workspace> = {}): Workspace {
   return {
     project: {} as Workspace['project'],
-    client: { id: 1, name: 'Priya', business: 'salon' },
+    client: { id: 1, name: 'Priya', business: 'salon', contact_email: null },
     analysis: { status: 'done', mode: 'ai', error: null, injection_suspected: false, vague_terms: [], verification: {} },
     messages: [], decisions: [],
     readiness: { ready_to_quote: false, ready_to_build: false, blocking_quote_ids: [], blocking_build_ids: [], counts: { confirmed: 0, unclear: 0, missing: 0, not_applicable: 0 } },

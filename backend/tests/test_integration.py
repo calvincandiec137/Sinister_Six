@@ -8,7 +8,16 @@ from .conftest import SALON, SALON_REPLY, FakeProvider, analyse, dec
 from .test_drafter import GOOD
 
 
+def _enable_full_round(client):
+    policy = client.get("/api/policy").json()["policy"]
+    policy["question_bank"]["budget"] = "if_missing"
+    policy["question_bank"]["definition_of_done"] = "if_missing"
+    policy["limits"]["questions_per_message"] = 5
+    assert client.put("/api/policy", json={"policy": policy}).status_code == 200
+
+
 def test_full_workflow_ai(client, use_provider):
+    _enable_full_round(client)
     p = use_provider(FakeProvider({
         "extract": [{"items": [{"decision_id": "features", "quote": "something simple with online booking"},
                                {"decision_id": "content_owner", "quote": "I'll send my own photos and the text"},
@@ -94,6 +103,7 @@ def test_full_workflow_ai(client, use_provider):
 
 
 def test_full_workflow_rules_only(client):
+    _enable_full_round(client)
     ws = analyse(client)
     pid = ws["project"]["id"]
     d = client.post("/api/draft", json={"project_id": pid}).json()

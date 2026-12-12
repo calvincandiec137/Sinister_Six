@@ -44,7 +44,7 @@ export const DraftPanel: React.FC = () => {
   const [draft, setDraft] = useState<DraftResponse | null>(null);
   const [tone, setTone] = useState<string>('friendly');
   const [texts, setTexts] = useState<Record<string, string>>({});
-  const [channel, setChannel] = useState<ChannelId>(ws.project.channel);
+  const [channel, setChannel] = useState<ChannelId>('gmail');
   const pid = ws.project.id;
   const round = ws.question_round;
   const selected = round?.questions.filter((q) => q.selected) ?? [];
@@ -63,7 +63,7 @@ export const DraftPanel: React.FC = () => {
   const edited = variant ? isEdited(variant.body, current) : false;
   const policyErr = error instanceof ApiError && error.code === 'POLICY_BLOCKED' ? (error.details as PolicyVerdict) : null;
   // A sent message belongs to an earlier round once a new draft round exists: don't show it as the current state.
-  const newRoundAfterSend = latest?.status === 'sent_manually' && round?.status === 'draft' && !draft;
+  const newRoundAfterSend = (latest?.status === 'sent_manually' || latest?.status === 'sent') && round?.status === 'draft' && !draft;
   const stage = newRoundAfterSend ? 'none' : approvalStage(latest, !!draft, !!draft && latest?.draft_id !== draft.draft_id);
 
   const submit = () => run('submit', async () => {
@@ -90,8 +90,8 @@ export const DraftPanel: React.FC = () => {
           <div className="row" style={{ alignItems: 'flex-end' }}>
             <div style={{ minWidth: 150 }}>
               <Select id="draft-channel" label="Channel" value={channel} onChange={(e) => setChannel(e.target.value as ChannelId)}>
-                <option value="whatsapp">WhatsApp</option>
                 <option value="gmail">Gmail</option>
+                <option value="whatsapp">WhatsApp</option>
               </Select>
             </div>
             <Button variant={draft ? 'secondary' : 'primary'} disabled={!!busy} onClick={() => generate(false)}>
@@ -104,7 +104,7 @@ export const DraftPanel: React.FC = () => {
             {round.status === 'sent' && ' This round was already sent; start a new round on the left to ask again.'}
           </p>
           {channel === 'gmail' && !ws.project.thread_subject && (
-            <Banner tone="warning">Gmail drafts reuse the existing thread subject exactly. Set it in project Settings.</Banner>
+            <Banner tone="warning">Gmail will be sent to 02noemailid@gmail.com as default.You can change it in the Project setting at the top right of this page.</Banner>
           )}
         </div>
       )}
@@ -158,7 +158,7 @@ export const DraftPanel: React.FC = () => {
                 <Button variant="primary" disabled={!!busy || !current.trim() || (!edited && !variant.verdict.allowed)} onClick={submit}>
                   {busy === 'submit' ? 'Submitting…' : 'Send for approval'}
                 </Button>
-                <span className="subtle">Approval is a separate step. BriefReady never sends anything.</span>
+                <span className="subtle">Approval is separate. Approved Gmail drafts can be sent here; WhatsApp remains manual.</span>
               </div>
             </>
           )}

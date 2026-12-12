@@ -3,13 +3,14 @@ import type { Approval } from '../types/api';
 import { LockIcon } from './Icons';
 
 /* ------------------------------------------------------------------ approval status track */
-export type ApprovalStage = 'none' | 'draft' | 'pending' | 'approved' | 'sent_manually';
+export type ApprovalStage = 'none' | 'draft' | 'pending' | 'approved' | 'sent_manually' | 'sent';
 
 const STAGES: { id: Exclude<ApprovalStage, 'none'>; label: string }[] = [
   { id: 'draft', label: 'Draft' },
   { id: 'pending', label: 'Waiting for your approval' },
   { id: 'approved', label: 'Approved, not sent' },
   { id: 'sent_manually', label: 'Sent by you' },
+  { id: 'sent', label: 'Sent by Gmail' },
 ];
 
 /** Stage shown in the track. A local draft newer than the last submission counts as "draft". */

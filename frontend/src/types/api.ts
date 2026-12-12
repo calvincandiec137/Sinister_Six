@@ -153,11 +153,12 @@ export interface Approval {
   final_text: string;
   edited: boolean;
   policy: PolicyVerdict;
-  status: 'pending' | 'approved' | 'rejected' | 'sent_manually';
+  status: 'pending' | 'approved' | 'rejected' | 'sent_manually' | 'sent';
   created_at: string;
   decided_at: string | null;
   project_name?: string | null;
   client_name?: string | null;
+  recipient?: string | null;
 }
 
 export interface Workspace {
@@ -176,7 +177,7 @@ export interface Workspace {
     created_at: string;
     updated_at: string;
   };
-  client: { id: number; name: string; business: string };
+  client: { id: number; name: string; business: string; contact_email: string | null };
   analysis: {
     status: 'pending' | 'done' | 'failed';
     mode: 'ai' | 'rules_only' | null;
@@ -327,4 +328,146 @@ export interface ApiErrorBody {
   message: string;
   details?: unknown;
   retry_after_seconds?: number;
+}
+
+export interface GmailConnectionStatus {
+  configured: boolean;
+  connected: boolean;
+  status: 'connected' | 'needs_reauth' | 'disconnected';
+  account_email: string | null;
+  last_sync_at: string | null;
+  mcp_endpoint: string;
+  push_notifications_enabled: boolean;
+}
+
+export interface GmailMessage {
+  id: number;
+  project_id: number | null;
+  provider_message_id: string;
+  thread_id: string;
+  direction: 'inbound' | 'outbound';
+  sender: string;
+  recipients: string[];
+  subject: string;
+  snippet: string;
+  body_text: string;
+  received_at: string | null;
+  is_unread: boolean;
+  labels: string[];
+  gmail_url: string | null;
+}
+
+export interface InboxNotifications {
+  unread_count: number;
+  items: { id: number; gmail_message_id: number; title: string; preview: string; created_at: string; read: boolean }[];
+}
+
+export interface GmailSendResult {
+  id: number;
+  status: 'awaiting_google_approval' | 'sending' | 'sent' | 'failed' | 'unknown';
+  recipient: string;
+  subject: string;
+  body: string;
+  provider_message_id: string | null;
+  provider_thread_id: string | null;
+  error_code?: string | null;
+  requires_google_approval: boolean;
+  google_approval?: { message: string; question: string; options: { value: 'ALLOW_ONCE' | 'DENY_ONCE'; label: string }[] };
+}
+
+export type PolicyAutonomy = 'suggest_only' | 'send_after_approval' | 'auto_send_safe';
+export type PolicyRuleMode = 'block' | 'send_to_me';
+export type PolicyNonQuestionMode = PolicyRuleMode | 'allow';
+export type PolicyQuestionMode = 'always' | 'if_missing' | 'never';
+export type PolicyQuestionField =
+  | 'pages_scope'
+  | 'features'
+  | 'content'
+  | 'deadline'
+  | 'definition_of_done'
+  | 'domain_hosting'
+  | 'integrations'
+  | 'references'
+  | 'budget';
+
+export interface PolicyV4 {
+  version: number;
+  autonomy: PolicyAutonomy;
+  rules: {
+    money: PolicyRuleMode;
+    commitments: PolicyRuleMode;
+    non_question: PolicyNonQuestionMode;
+  };
+  question_bank: Record<PolicyQuestionField, PolicyQuestionMode>;
+  limits: {
+    questions_per_message: number;
+    followups_before_handback: number;
+    quiet_hours: { start: string; end: string; timezone: string };
+  };
+  channels: { gmail: boolean; whatsapp: boolean };
+  templates: { t_follow: string; t_thanks: string };
+}
+
+export interface PolicyResponse {
+  policy: PolicyV4;
+  legacy_daily_cap: number;
+}
+
+export interface PolicyHistoryVersion {
+  version: number;
+  summary: string;
+  created_at: string;
+  policy: Record<string, unknown>;
+  legacy_daily_cap: number;
+}
+
+export interface PolicyHistoryResponse {
+  versions: PolicyHistoryVersion[];
+}
+
+export interface LegacyPolicyHistoryInput {
+  version: number;
+  summary: string;
+  policy: Record<string, unknown>;
+}
+
+export interface PolicyTestRequest {
+  channel: ChannelId;
+  message: string;
+  policy?: PolicyV4;
+  thread?: { from: 'client' | 'freelancer'; text: string }[];
+}
+
+export interface PolicyTestResult {
+  verdict: 'pass' | 'blocked' | 'needs_approval';
+  rule: string | null;
+  reason: string;
+  suggested_rewrite: string | null;
+}
+
+export interface PolicyAgentDraftRequest {
+  channel: ChannelId;
+  client: { id: string; timezone?: string; technical?: boolean };
+  thread: { from: 'client' | 'freelancer'; text: string }[];
+  messages_sent_today?: number;
+  followups_sent?: number;
+  last_client_reply_at?: string | null;
+  last_outbound_at?: string | null;
+  now?: string | null;
+}
+
+export interface PolicyAgentDraftResponse {
+  brief: Record<PolicyQuestionField, string | null>;
+  completeness: { filled: number; total: number };
+  draft: string;
+  questions_asked: PolicyQuestionField[];
+  status:
+    | 'awaiting_approval'
+    | 'sent'
+    | 'held_quiet_hours'
+    | 'held_rate_limit'
+    | 'handed_back'
+    | 'complete'
+    | 'needs_approval';
+  send_after: string | null;
 }

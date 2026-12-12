@@ -264,3 +264,129 @@ class AuditEvent(Base):
     summary: Mapped[str] = mapped_column(Text)
     data: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+
+
+class GmailOAuthState(Base):
+    """Short-lived, one-use OAuth state. Store only its hash so leaked database rows cannot
+    complete an authorization callback."""
+    __tablename__ = "gmail_oauth_states"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    owner_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    state_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class GmailConnection(Base):
+    """Per-user Gmail OAuth connection; token columns contain Fernet ciphertext only."""
+    __tablename__ = "gmail_connections"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    owner_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), unique=True, index=True)
+    account_email: Mapped[str] = mapped_column(String(255))
+    status: Mapped[str] = mapped_column(String(24), default="connected")  # connected|needs_reauth|disconnected
+    scopes: Mapped[list[Any]] = mapped_column(JSON, default=list)
+    access_token_ciphertext: Mapped[str] = mapped_column(Text)
+    refresh_token_ciphertext: Mapped[str] = mapped_column(Text)
+    token_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    history_id: Mapped[str | None] = mapped_column(String(40))
+    watch_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_sync_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+
+class GmailMessage(Base):
+    """Normalized Gmail message for the website Inbox, including unassigned messages."""
+    __tablename__ = "gmail_messages"
+    __table_args__ = (UniqueConstraint("connection_id", "provider_message_id", name="uq_gmail_provider_message"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    owner_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    connection_id: Mapped[int] = mapped_column(ForeignKey("gmail_connections.id", ondelete="CASCADE"), index=True)
+    project_id: Mapped[int | None] = mapped_column(ForeignKey("projects.id", ondelete="SET NULL"), index=True)
+    provider_message_id: Mapped[str] = mapped_column(String(255))
+    thread_id: Mapped[str] = mapped_column(String(255), index=True)
+    direction: Mapped[str] = mapped_column(String(12), default="inbound")  # inbound|outbound
+    sender: Mapped[str] = mapped_column(String(500), default="")
+    recipients: Mapped[list[Any]] = mapped_column(JSON, default=list)
+    subject: Mapped[str] = mapped_column(String(1000), default="")
+    snippet: Mapped[str] = mapped_column(Text, default="")
+    body_text: Mapped[str] = mapped_column(Text, default="")
+    received_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    is_unread: Mapped[bool] = mapped_column(Boolean, default=False)
+    labels: Mapped[list[Any]] = mapped_column(JSON, default=list)
+    gmail_url: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+
+class InboxNotification(Base):
+    __tablename__ = "inbox_notifications"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    owner_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    gmail_message_id: Mapped[int] = mapped_column(ForeignKey("gmail_messages.id", ondelete="CASCADE"), unique=True)
+    title: Mapped[str] = mapped_column(String(255))
+    preview: Mapped[str] = mapped_column(String(500), default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+    read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class GmailSend(Base):
+    """A reviewed in-app Gmail reply and any pending Google MCP elicitation."""
+    __tablename__ = "gmail_sends"
+    __table_args__ = (UniqueConstraint("owner_id", "idempotency_key", name="uq_gmail_send_idempotency"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    owner_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    connection_id: Mapped[int] = mapped_column(ForeignKey("gmail_connections.id", ondelete="CASCADE"), index=True)
+    source_message_id: Mapped[int | None] = mapped_column(ForeignKey("gmail_messages.id", ondelete="CASCADE"), index=True)
+    approval_id: Mapped[int | None] = mapped_column(ForeignKey("approvals.id", ondelete="SET NULL"), index=True)
+    idempotency_key: Mapped[str] = mapped_column(String(64))
+    recipient: Mapped[str] = mapped_column(String(500))
+    subject: Mapped[str] = mapped_column(String(1000), default="")
+    body_text: Mapped[str] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(String(32), default="sending")  # awaiting_google_approval|sending|sent|failed|unknown
+    provider_request_state: Mapped[str | None] = mapped_column(Text)
+    elicitation: Mapped[dict[str, Any] | None] = mapped_column(JSON)
+    provider_message_id: Mapped[str | None] = mapped_column(String(255))
+    provider_thread_id: Mapped[str | None] = mapped_column(String(255))
+    error_code: Mapped[str | None] = mapped_column(String(80))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+
+class PolicySettings(Base):
+    __tablename__ = "policy_settings"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    owner_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), unique=True, index=True)
+    version: Mapped[int] = mapped_column(Integer, default=4)
+    policy: Mapped[dict[str, Any]] = mapped_column(JSON)
+    legacy_daily_cap: Mapped[int] = mapped_column(Integer, default=3)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+
+class PolicyVersion(Base):
+    __tablename__ = "policy_versions"
+    __table_args__ = (UniqueConstraint("owner_id", "version", name="uq_policy_owner_version"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    owner_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    version: Mapped[int] = mapped_column(Integer)
+    policy: Mapped[dict[str, Any]] = mapped_column(JSON)
+    legacy_daily_cap: Mapped[int] = mapped_column(Integer, default=3)
+    summary: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class PolicyAgentLog(Base):
+    __tablename__ = "policy_agent_logs"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    owner_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    client_id: Mapped[str] = mapped_column(String(120), index=True)
+    channel: Mapped[str] = mapped_column(String(20))
+    policy_version: Mapped[int] = mapped_column(Integer)
+    draft: Mapped[str] = mapped_column(Text)
+    verdict: Mapped[str] = mapped_column(String(30))
+    rule: Mapped[str | None] = mapped_column(String(30))
+    status: Mapped[str] = mapped_column(String(30))
+    send_after: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    followups_sent: Mapped[int] = mapped_column(Integer, default=0)
+    details: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)

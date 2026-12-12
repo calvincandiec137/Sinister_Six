@@ -131,6 +131,13 @@ def latest_round(db: Session, project: Project, status: str | None = None) -> Qu
     return db.scalars(q.order_by(QuestionRound.id.desc()).limit(1)).first()
 
 
+def _owner_policy(db: Session, owner_id: int) -> dict[str, Any]:
+    from ..engine.policy import DEFAULT_POLICY
+    from ..models import PolicySettings
+    row = db.scalar(select(PolicySettings).where(PolicySettings.owner_id == owner_id))
+    return row.policy if row is not None and isinstance(row.policy, dict) else DEFAULT_POLICY
+
+
 def regenerate_questions(db: Session, project: Project, *, force: bool = False) -> QuestionRound | None:
     """Create a fresh draft round from the current open items. An existing draft round is replaced
     only if it has no user edits (or force=True); sent rounds are never touched."""
@@ -141,7 +148,7 @@ def regenerate_questions(db: Session, project: Project, *, force: bool = False) 
         if has_edits and not force:
             return current
         current.status = "superseded"
-    cands = generate_questions(decisions_for(db, project), max_questions=MAX_QUESTIONS)
+    cands = generate_questions(decisions_for(db, project), max_questions=MAX_QUESTIONS, policy=_owner_policy(db, project.owner_id))
     rnd = QuestionRound(project_id=project.id, status="draft")
     db.add(rnd)
     db.flush()
@@ -214,6 +221,7 @@ def ser_approval(a: Approval, project: Project | None = None) -> dict[str, Any]:
     if project is not None:
         out["project_name"] = project.name
         out["client_name"] = project.client.name if project.client else None
+        out["recipient"] = project.client.contact_email if project.client else None
     return out
 
 
@@ -259,7 +267,8 @@ def workspace(db: Session, project: Project) -> dict[str, Any]:
             "brief_version": project.brief_version,
             "created_at": project.created_at.isoformat(), "updated_at": project.updated_at.isoformat(),
         },
-        "client": {"id": project.client.id, "name": project.client.name, "business": project.client.business},
+        "client": {"id": project.client.id, "name": project.client.name, "business": project.client.business,
+                   "contact_email": project.client.contact_email},
         "analysis": {
             "status": project.analysis_status, "mode": project.analysis_mode, "error": project.analysis_error,
             "injection_suspected": project.injection_suspected, "vague_terms": project.vague_terms or [],
@@ -275,5 +284,5 @@ def workspace(db: Session, project: Project) -> dict[str, Any]:
         "proposals": [ser_proposal(p) for p in proposals],
         "findings": [ser_finding(f) for f in findings],
         "exclusions": [{"id": e.id, "text": e.text, "source": e.source} for e in excl],
-        "approvals": [ser_approval(a) for a in approvals],
+        "approvals": [ser_approval(a, project) for a in approvals],
     }

@@ -81,4 +81,4 @@ def test_alembic_migration_creates_schema(tmp_path: Path, monkeypatch):
     tables = set(inspect(create_engine(url)).get_table_names())
     assert {"users", "clients", "projects", "messages", "decisions", "decision_history", "brief_versions",
             "question_rounds", "questions", "reply_proposals", "drafts", "approvals", "scope_findings",
-            "exclusions", "audit_events"} <= tables
+            "exclusions", "audit_events", "policy_settings", "policy_versions", "policy_agent_logs"} <= tables

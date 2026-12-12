@@ -128,7 +128,43 @@ def test_policy_blocks_user_edit_that_adds_price_or_promise(client):
 
 
 def test_inserted_questions_may_contain_numbers_and_question_marks(client):
+    policy = client.get("/api/policy").json()["policy"]
+    policy["question_bank"]["budget"] = "if_missing"
+    policy["limits"]["questions_per_message"] = 5
+    assert client.put("/api/policy", json={"policy": policy}).status_code == 200
     pid, ws = _project(client)
     d = client.post("/api/draft", json={"project_id": pid}).json()
     assert "INR 20,000" in d["variants"][0]["body"] and "?" in d["variants"][0]["body"]
     assert d["variants"][0]["verdict"]["allowed"]
+
+
+def test_drafter_respects_policy_question_bank_and_limit(client):
+    pid, ws = _project(client)
+    qs = ws["question_round"]["questions"]
+    assert len(qs) <= 3
+    assert all("budget" not in q["closes"] for q in qs)
+    d = client.post("/api/draft", json={"project_id": pid}).json()
+    assert "What budget range do you have?" not in d["variants"][0]["body"]
+
+
+def test_drafter_system_prompt_reflects_policy_and_guardrails(client, use_provider):
+    policy = client.get("/api/policy").json()["policy"]
+    policy["autonomy"] = "suggest_only"
+    policy["rules"]["money"] = "send_to_me"
+    policy["rules"]["commitments"] = "block"
+    policy["rules"]["non_question"] = "block"
+    policy["limits"]["questions_per_message"] = 4
+    assert client.put("/api/policy", json={"policy": policy}).status_code == 200
+
+    pid, _ = _project(client, channel="whatsapp")
+    provider = use_provider(FakeProvider({"draft": [GOOD]}))
+    r = client.post("/api/draft", json={"project_id": pid})
+    assert r.status_code == 201
+    draft_call = next(c for c in provider.calls if c["purpose"] == "draft")
+    system = draft_call["system"]
+    assert "Autonomy (suggest_only)" in system
+    assert "Money rule (SEND TO ME)" in system
+    assert "Commitments rule (BLOCK)" in system
+    assert "Non-question rule (BLOCK)" in system
+    assert "ask at most 4 question(s) per message" in system
+    assert "Channel (WhatsApp)" in system

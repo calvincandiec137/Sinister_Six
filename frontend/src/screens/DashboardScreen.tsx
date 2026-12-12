@@ -34,7 +34,7 @@ function needsItems(d: Dashboard): NeedsItem[] {
   }
   for (const a of d.approvals) {
     if (a.status === 'pending') out.push({ key: `a${a.id}`, kind: 'approval', title: 'Message waiting for approval', detail: a.project_name ?? '', action: 'Review', to: `/projects/${a.project_id}?tab=ask` });
-    if (a.status === 'approved') out.push({ key: `a${a.id}`, kind: 'approval', title: 'Approved, not sent yet', detail: a.project_name ?? '', action: 'Send', to: `/projects/${a.project_id}?tab=ask` });
+    if (a.status === 'approved') out.push({ key: `a${a.id}`, kind: 'approval', title: a.channel === 'gmail' ? 'Approved email, ready to send' : 'Approved, not sent yet', detail: a.project_name ?? '', action: a.channel === 'gmail' ? 'Send email' : 'Send', to: `/projects/${a.project_id}?tab=ask` });
   }
   for (const p of d.projects) {
     if (p.pending_proposals > 0) {

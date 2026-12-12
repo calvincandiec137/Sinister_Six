@@ -154,24 +154,57 @@ class QuestionCandidate:
     source: str  # bank | template | custom
 
 
-def generate_questions(items: Iterable[ItemLike], max_questions: int = 5) -> list[QuestionCandidate]:
+def generate_questions(
+    items: Iterable[ItemLike],
+    max_questions: int = 5,
+    policy: dict[str, Any] | None = None,
+) -> list[QuestionCandidate]:
     items = list(items)
     open_by_key = {d.key: d for d in items if is_open(d)}
     covered: set[str] = set()
     candidates: list[tuple[int, int, QuestionCandidate]] = []
 
+    never_keys: set[str] = set()
+    always_keys: set[str] = set()
+    if policy:
+        field_to_keys = {
+            "pages_scope": ("pages",),
+            "features": ("features",),
+            "content": ("content_owner",),
+            "deadline": ("deadline",),
+            "definition_of_done": ("acceptance",),
+            "domain_hosting": ("hosting", "domain"),
+            "integrations": ("integrations",),
+            "references": ("design_brand",),
+            "budget": ("budget",),
+        }
+        bank = policy.get("question_bank") or {}
+        for field, mode in bank.items():
+            keys = field_to_keys.get(field, ())
+            if mode == "never":
+                never_keys.update(keys)
+            elif mode == "always":
+                always_keys.update(keys)
+        limit = (policy.get("limits") or {}).get("questions_per_message")
+        if isinstance(limit, int) and 1 <= limit <= 5:
+            max_questions = limit
+
     for order, q in enumerate(ALL_BANK):
-        closes = [k for k in q.closes if k in open_by_key]
+        closes = [k for k in q.closes if k in open_by_key and k not in never_keys]
         if not closes:
             continue
         score = sum(PRIORITY_SCORE.get(open_by_key[k].priority, 1) for k in closes)
+        if any(k in always_keys for k in closes):
+            score += 10
         candidates.append((score, order, QuestionCandidate(q.id, q.text, list(q.options), closes, score, "bank")))
         covered.update(closes)
 
     for order, d in enumerate(items, start=100):
-        if d.key in covered or d.key not in open_by_key or not d.suggested_question:
+        if d.key in covered or d.key not in open_by_key or d.key in never_keys or not d.suggested_question:
             continue
         score = PRIORITY_SCORE.get(d.priority, 1)
+        if d.key in always_keys:
+            score += 10
         source = "template" if d.kind == "template" else "custom"
         opts = list(getattr(d, "question_options", None) or [])
         candidates.append((score, order, QuestionCandidate(None, d.suggested_question, opts, [d.key], score, source)))

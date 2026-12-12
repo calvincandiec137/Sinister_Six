@@ -7,7 +7,10 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from ..registry.copy import FALLBACK_COPY_STATUS, FALLBACK_WRAPPER
-from .policy import CURRENCY_RE, EMAIL_RE, FORBIDDEN_WRAPPER, LINK_RE, R7_PRICE, R8_DISCOUNT, R9_LEGAL, R10_DEADLINE, RuleResult, text_rules
+from .policy import (
+    DEFAULT_POLICY, CURRENCY_RE, EMAIL_RE, FORBIDDEN_WRAPPER, LINK_RE, R7_PRICE, R8_DISCOUNT,
+    R9_LEGAL, R10_DEADLINE, RuleResult, checkMessage, text_rules,
+)
 
 TONES = ("short", "friendly", "formal")
 LIMITS = {"greeting": 120, "intro": 200, "closing": 120}
@@ -93,6 +96,8 @@ def final_message_check(
     questions: list[str],
     channel: str,
     subject: str | None,
+    policy: dict[str, Any] | None = None,
+    thread: list[dict[str, str]] | None = None,
 ) -> dict[str, Any]:
     """Final-message policy. Inserted questions are exempt from wrapper rules (they may contain
     numbers and question marks); every other line must pass R7–R10 and the link/email rules."""
@@ -114,6 +119,26 @@ def final_message_check(
             continue
         other.append(ln)
     prose = " ".join(other)
+
+    guardrail = checkMessage(
+        text, policy or DEFAULT_POLICY,
+        {"approved_lines": approved_lines, "questions": questions, "thread": thread or []},
+    )
+    if guardrail["verdict"] != "pass":
+        rule_map = {
+            "credentials": "R1 Sensitive details",
+            "technology_choice": "R2 Technology choice",
+            "repeated_question": "R3 Repeated question",
+            "money": "R7 Price",
+            "commitments": "R9 Commitment",
+            "non_question": "R11 Questions only",
+        }
+        results.append(RuleResult(
+            rule_map.get(guardrail["rule"], "Policy guardrail"),
+            False,
+            guardrail["reason"],
+        ))
+
     results.extend(text_rules(prose))
 
     unmasked_contact = [p for p in ANY_PLACEHOLDER.findall(text) if not ALLOWED_WRAPPER_PLACEHOLDER.fullmatch(p)]

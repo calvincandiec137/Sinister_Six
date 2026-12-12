@@ -15,6 +15,7 @@ import { Table } from '../components/Table';
 import { CheckIcon, LockIcon } from '../components/Icons';
 import { PageHeader } from '../components/Layout';
 import { useHealth } from '../api/useHealth';
+import { GmailIntegrationPanel } from '../components/GmailIntegrationPanel';
 
 const FLOW = [
   { title: 'Client message', body: 'You paste or pick a message. It is saved on your BriefReady server.' },
@@ -30,7 +31,7 @@ const GUARDRAILS = [
   'Code, not the AI, decides every status and every scope severity.',
   'Reply updates and scope changes wait for you to apply them.',
   'The brief holds only confirmed or edited information.',
-  'BriefReady never sends a message. You approve, copy and send it yourself.',
+  'Gmail replies can be sent only after you review the exact recipient and message, then click Send. Demo channels remain simulated.',
 ];
 
 /** Real AI provider status from GET /api/health. Secrets are never returned by the API. */
@@ -116,7 +117,7 @@ export const SecurityScreen: React.FC = () => {
       <PageHeader
         eyebrow="Settings"
         title={STRINGS.security.title}
-        subtitle="AI provider status, how client data is handled, and the simulated messaging connections."
+        subtitle="AI provider status, how client data is handled, and your Gmail connection. WhatsApp setup is still a demo."
       />
 
       <div className="doc-layout">
@@ -126,7 +127,7 @@ export const SecurityScreen: React.FC = () => {
           <a href="#shield">Privacy Shield</a>
           <a href="#guardrails">Guardrails</a>
           <a href="#kill">Kill switch (demo)</a>
-          <a href="#connections">Connections (demo)</a>
+          <a href="#connections">Messaging connections</a>
           <a href="#audit">Demo audit log</a>
           <a href="#data">Demo data</a>
         </nav>
@@ -274,10 +275,11 @@ export const SecurityScreen: React.FC = () => {
           <section className="stack-3">
             <div className="row-between">
               <h2>Messaging connections</h2>
-              <span className="subtle">Simulated. BriefReady never sends; approved messages are copied and sent by you.</span>
+              <span className="subtle">Gmail connects to the backend. WhatsApp is still simulated.</span>
             </div>
+            <GmailIntegrationPanel />
             <div className="grid-2">
-              {(['gmail', 'whatsapp'] as const).map((ch) => {
+              {(['whatsapp'] as const).map((ch) => {
                 const conn = state.connectors[ch];
                 return (
                   <Card key={ch} className="stack-3">
@@ -356,7 +358,7 @@ export const SecurityScreen: React.FC = () => {
           <Card className="stack-4">
             <div className="row-between">
               <div className="stack-1">
-                <h2>Demo audit log</h2>
+                <h2>Audit log</h2>
                 <span className="subtle">Simulated inbox sends in this browser. Each project’s real history is in its Timeline tab.</span>
               </div>
               <div className="row">

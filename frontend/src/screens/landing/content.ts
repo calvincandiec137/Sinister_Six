@@ -46,9 +46,9 @@ export const ARCH = [
 export const ROUND3 = [
   {
     title: 'Live inbox connections',
-    today: 'Inbox and Gmail/WhatsApp connections are simulated; messages are pasted in.',
-    next: 'Read Gmail and WhatsApp Business threads directly as replies arrive.',
-    impact: 'Zero copy-paste. Sending stays an explicit human action.',
+    today: 'Gmail connection, inbox sync and reviewed replies are being implemented. WhatsApp is still simulated.',
+    next: 'Add reliable push reconciliation, live site-wide alerts and WhatsApp Business messaging.',
+    impact: 'Gmail replies require reviewing the exact destination and clicking Send.',
   },
   {
     title: 'Quote & proposal builder',

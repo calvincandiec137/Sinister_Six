@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useDemo } from '../store/demoStore';
 import { useAccount } from '../store/account';
@@ -12,6 +12,7 @@ import {
   SunIcon, UsersIcon,
 } from './Icons';
 import { ToastRegion } from './Toast';
+import { api } from '../api/client';
 
 interface NavItem {
   to: string;
@@ -39,14 +40,49 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
   const [resetOpen, setResetOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [collapsed, setCollapsed] = useState<boolean>(readCollapsed);
+  const [gmailUnreadCount, setGmailUnreadCount] = useState(0);
+  const knownGmailNotifications = useRef<Set<number> | null>(null);
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const { kind, locked, promptSignIn, signOut } = useAccount();
 
-  const unreadCount = state.threads.filter((t) => t.unread).length;
+  const unreadCount = state.threads.filter((t) => t.unread).length + gmailUnreadCount;
   const projectPath = state.lastProjectId ? `/projects/${state.lastProjectId}` : '/dashboard';
   const isDark = theme !== 'light';
   const toggleTheme = () => setTheme(isDark ? 'light' : 'dark');
+
+  useEffect(() => {
+    let live = true;
+    let busy = false;
+    const pollGmail = async () => {
+      if (busy) return;
+      busy = true;
+      try {
+        const status = await api.gmailStatus();
+        if (!live || !status.connected) {
+          if (live) setGmailUnreadCount(0);
+          return;
+        }
+        const result = await api.gmailNotifications(true);
+        if (!live) return;
+        setGmailUnreadCount(result.unread_count);
+        const next = new Set(result.items.map((item) => item.id));
+        const previous = knownGmailNotifications.current;
+        if (previous) {
+          const added = result.items.filter((item) => !previous.has(item.id));
+          if (added.length) showToast(added.length === 1 ? added[0].title : `${added.length} new Gmail messages`);
+        }
+        knownGmailNotifications.current = next;
+      } catch {
+        // Preserve the last known badge during temporary backend/network errors.
+      } finally {
+        busy = false;
+      }
+    };
+    void pollGmail();
+    const timer = window.setInterval(() => { void pollGmail(); }, 15_000);
+    return () => { live = false; window.clearInterval(timer); };
+  }, [showToast]);
 
   const toggleSidebar = useCallback(() => {
     setCollapsed((c) => {

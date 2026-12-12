@@ -1,7 +1,8 @@
 // Real API client. All state-changing operations go through the backend; nothing is mocked.
 import type {
-  ApiErrorBody, Approval, Brief, ChannelId, Dashboard, DraftResponse, Health, MissingItem, QuoteProposal, Registry,
-  Status, TimelineEvent, Workspace,
+  ApiErrorBody, Approval, Brief, ChannelId, Dashboard, DraftResponse, GmailConnectionStatus, GmailMessage, GmailSendResult, Health, InboxNotifications, LegacyPolicyHistoryInput, MissingItem,
+  PolicyAgentDraftRequest, PolicyAgentDraftResponse, PolicyHistoryResponse, PolicyResponse, PolicyTestRequest,
+  PolicyTestResult, PolicyV4, QuoteProposal, Registry, Status, TimelineEvent, Workspace,
 } from '../types/api';
 
 const BASE = (import.meta.env.VITE_API_BASE as string | undefined) ?? '';
@@ -81,11 +82,24 @@ export interface DecisionUpdate {
 
 export const api = {
   health: () => request<Health>('GET', '/api/health'),
+  gmailStatus: () => request<GmailConnectionStatus>('GET', '/api/integrations/gmail/status'),
+  gmailConnect: () => request<{ authorization_url: string }>('POST', '/api/integrations/gmail/connect'),
+  gmailDisconnect: () => request<GmailConnectionStatus>('POST', '/api/integrations/gmail/disconnect'),
+  gmailSync: () => request<{ threads_checked: number; messages_checked: number; filter_keywords?: string[]; filter_scope?: string; messages_added: number; messages_updated: number; last_sync_at: string }>('POST', '/api/integrations/gmail/sync'),
+  gmailMessages: (limit = 50) => request<GmailMessage[]>('GET', `/api/integrations/gmail/messages?limit=${limit}`),
+  gmailNotifications: (unread = true) => request<InboxNotifications>('GET', `/api/integrations/gmail/notifications?unread=${unread}`),
+  markGmailNotificationRead: (id: number) => request<{ ok: boolean }>('POST', `/api/integrations/gmail/notifications/${id}/read`),
+  gmailReply: (messageId: number, body: string, requestId: string) =>
+    request<GmailSendResult>('POST', `/api/integrations/gmail/messages/${messageId}/reply`, { body, request_id: requestId }),
+  gmailResolveSend: (sendId: number, choice: 'ALLOW_ONCE' | 'DENY_ONCE') =>
+    request<GmailSendResult>('POST', `/api/integrations/gmail/sends/${sendId}/google-approval`, { choice }),
+  sendApprovedGmail: (approvalId: number) =>
+    request<GmailSendResult>('POST', `/api/approvals/${approvalId}/send-gmail`),
   registry: () => request<Registry>('GET', '/api/registry'),
   dashboard: () => request<Dashboard>('GET', '/api/dashboard'),
   project: (id: number) => request<Workspace>('GET', `/api/projects/${id}`),
   analyse: (body: {
-    text?: string; project_id?: number; client_name?: string; business?: string; project_name?: string;
+    text?: string; project_id?: number; gmail_message_id?: number; client_name?: string; contact_email?: string | null; business?: string; project_name?: string;
     channel?: ChannelId; thread_subject?: string | null; mode?: 'auto' | 'rules_only';
   }) => request<Workspace>('POST', '/api/analyse', body),
   patchProject: (id: number, body: Record<string, unknown>) => request<Workspace>('PATCH', `/api/projects/${id}`, body),
@@ -131,4 +145,14 @@ export const api = {
   deleteProject: (id: number) =>
     request<{ deleted: boolean; project_id: number }>('DELETE', `/api/projects/${id}`),
   timeline: (id: number) => request<TimelineEvent[]>('GET', `/api/projects/${id}/timeline`),
+  policy: () => request<PolicyResponse>('GET', '/api/policy'),
+  savePolicy: (policy: PolicyV4) => request<PolicyResponse>('PUT', '/api/policy', { policy }),
+  policyHistory: () => request<PolicyHistoryResponse>('GET', '/api/policy/history'),
+  importPolicyHistory: (versions: LegacyPolicyHistoryInput[]) =>
+    request<{ imported_versions: number[] }>('POST', '/api/policy/history/import', { versions }),
+  restorePolicy: (version: number) =>
+    request<PolicyResponse>('POST', '/api/policy/restore', { version }),
+  testPolicy: (body: PolicyTestRequest) => request<PolicyTestResult>('POST', '/api/policy/test', body),
+  agentDraft: (body: PolicyAgentDraftRequest) =>
+    request<PolicyAgentDraftResponse>('POST', '/api/agent/draft', body),
 };

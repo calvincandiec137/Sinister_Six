@@ -12,6 +12,10 @@ def new_findings(body):
 
 
 def confirmed_project(client):
+    policy = client.get("/api/policy").json()["policy"]
+    policy["question_bank"]["budget"] = "if_missing"
+    policy["limits"]["questions_per_message"] = 5
+    assert client.put("/api/policy", json={"policy": policy}).status_code == 200
     ws = analyse(client)
     pid = ws["project"]["id"]
     body = client.post("/api/clarify", json={"project_id": pid, "reply_text": SALON_REPLY}).json()

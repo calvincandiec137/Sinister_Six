@@ -13,6 +13,7 @@ import { BriefMap } from '../../components/BriefMap';
 import { Button } from '../../components/Button';
 import { EmptyState } from '../../components/EmptyState';
 import { ErrorBanner } from '../../components/ErrorBanner';
+import { SettingsIcon } from '../../components/Icons';
 import { LoadingBlock, PageHeader } from '../../components/Layout';
 import { Tabs } from '../../components/Tabs';
 import { ProjectContext, resolveTab, type TabId } from './context';
@@ -142,7 +143,9 @@ export const ProjectScreen: React.FC = () => {
               <Badge tone={ws.analysis.mode === 'ai' ? 'violet' : 'neutral'}>{ws.analysis.mode === 'ai' ? 'AI-assisted analysis' : 'Rules-only analysis'}</Badge>
             )}
             <Badge tone="neutral" >Brief v{ws.project.brief_version}</Badge>
-            <Button size="sm" variant="ghost" onClick={() => setSettingsOpen(true)}>Settings</Button>
+            <Button size="sm" variant="ghost" aria-label="Project settings" title="Project settings" onClick={() => setSettingsOpen(true)}>
+              <SettingsIcon />
+            </Button>
           </>}
         />
 
@@ -167,7 +170,7 @@ export const ProjectScreen: React.FC = () => {
               <BriefMap items={canon.map((d) => ({ id: d.decision_id, label: d.label, status: d.status }))} size="md" label="12 decisions" />
               <div className="stack-1">
                 <span className="clarity-figure">{cp.confirmed}<span className="muted" style={{ fontSize: 18 }}> / {cp.applicable}</span></span>
-                <span className="subtle">applicable decisions confirmed{cp.notApplicable ? ` · ${cp.notApplicable} N/A` : ''}</span>
+                <span className="subtle">{cp.notApplicable ? ` · ${cp.notApplicable} N/A` : ''}</span>
               </div>
             </div>
             <div className="stack-2" style={{ minWidth: 0 }} aria-live="polite">
@@ -178,7 +181,7 @@ export const ProjectScreen: React.FC = () => {
               </div>
               {blockers.length > 0 ? (
                 <div className="row-tight" style={{ fontSize: 13 }}>
-                  <span className="subtle">Blocked by</span>
+                  <span className="subtle">LLM Policy has blocked: </span>
                   {blockers.slice(0, 5).map((b) => <Badge key={b} tone="missing">{b}</Badge>)}
                   {blockers.length > 5 && <span className="subtle">+{blockers.length - 5} more</span>}
                 </div>

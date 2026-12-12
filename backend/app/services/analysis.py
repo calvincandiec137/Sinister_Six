@@ -47,9 +47,10 @@ def names_for(project: Project) -> list[str]:
 
 
 def create_project(db: Session, user: User, *, client_name: str, business: str, project_name: str | None,
-                   channel: str, thread_subject: str | None, text: str) -> Project:
+                   channel: str, thread_subject: str | None, text: str, contact_email: str | None = None) -> Project:
     text = validate_text(text)
-    client = Client(owner_id=user.id, name=client_name.strip() or "Client", business=business.strip())
+    client = Client(owner_id=user.id, name=client_name.strip() or "Client", business=business.strip(),
+                    contact_email=(contact_email or "").strip()[:255] or None)
     db.add(client)
     db.flush()
     project = Project(owner_id=user.id, client_id=client.id,

@@ -39,6 +39,11 @@ def test_only_open_decisions_are_matched():
 
 
 def _salon_project(client):
+    policy = client.get("/api/policy").json()["policy"]
+    policy["question_bank"]["budget"] = "if_missing"
+    policy["question_bank"]["definition_of_done"] = "if_missing"
+    policy["limits"]["questions_per_message"] = 5
+    assert client.put("/api/policy", json={"policy": policy}).status_code == 200
     ws = analyse(client)
     pid = ws["project"]["id"]
     qs = [{"id": q["id"], "selected": True} for q in ws["question_round"]["questions"]]
