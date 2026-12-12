@@ -169,3 +169,40 @@ def test_legacy_policy_history_can_be_loaded_and_restored(client):
     restored = client.post("/api/policy/restore", json={"version": 2}).json()["policy"]
     assert restored["version"] == 5
     assert restored["limits"]["questions_per_message"] == 5
+
+
+def test_policy_tester_enforces_channel_question_bank_and_question_limit(client):
+    policy = client.get("/api/policy").json()["policy"]
+
+    no_wa = copy.deepcopy(policy)
+    no_wa["channels"]["whatsapp"] = False
+    r = client.post("/api/policy/test", json={
+        "channel": "whatsapp",
+        "message": "Do you already have a domain?",
+        "policy": no_wa,
+    })
+    assert r.status_code == 200
+    assert r.json()["verdict"] == "blocked"
+    assert r.json()["rule"] == "channel_disabled"
+
+    no_domain = copy.deepcopy(policy)
+    no_domain["question_bank"]["domain_hosting"] = "never"
+    r = client.post("/api/policy/test", json={
+        "channel": "whatsapp",
+        "message": "Do you already have a domain?",
+        "policy": no_domain,
+    })
+    assert r.status_code == 200
+    assert r.json()["verdict"] == "blocked"
+    assert r.json()["rule"] == "question_bank"
+
+    one_q = copy.deepcopy(policy)
+    one_q["limits"]["questions_per_message"] = 1
+    r = client.post("/api/policy/test", json={
+        "channel": "whatsapp",
+        "message": "Do you already have a domain? How many pages?",
+        "policy": one_q,
+    })
+    assert r.status_code == 200
+    assert r.json()["verdict"] == "blocked"
+    assert r.json()["rule"] == "question_limit"

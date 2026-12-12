@@ -37,10 +37,13 @@ def quiet_hours_end(
     client_timezone: str,
 ) -> datetime | None:
     zone_name = client_timezone if timezone_name == "client" else timezone_name
-    try:
-        zone = ZoneInfo(zone_name)
-    except ZoneInfoNotFoundError as exc:
-        raise AppError(400, "INVALID_TIMEZONE", f"Unknown timezone: {zone_name}.") from exc
+    if zone_name.upper() in {"UTC", "ETC/UTC", "Z"}:
+        zone: ZoneInfo | timezone = timezone.utc
+    else:
+        try:
+            zone = ZoneInfo(zone_name)
+        except ZoneInfoNotFoundError as exc:
+            raise AppError(400, "INVALID_TIMEZONE", f"Unknown timezone: {zone_name}.") from exc
     local_now = (now if now.tzinfo else now.replace(tzinfo=timezone.utc)).astimezone(zone)
     start_time = time.fromisoformat(start)
     end_time = time.fromisoformat(end)
@@ -219,8 +222,11 @@ def run_policy_agent(
                     send_after=None, followups_sent=followups_sent)
             return response
 
-        draft = draft_questions(provider, fields=questions, n=len(questions), brief=brief,
-                                 thread=thread_items, client_technical=bool(client.get("technical", False)))
+        draft = draft_questions(
+            provider, fields=questions, n=len(questions), brief=brief,
+            thread=thread_items, client_technical=bool(client.get("technical", False)),
+            policy=policy, channel=channel,
+        )
         context = {"thread": thread_items}
         verdict = checkMessage(draft, policy, context)
         if verdict["verdict"] == "blocked":
@@ -228,6 +234,7 @@ def run_policy_agent(
                 provider, fields=questions, n=len(questions), brief=brief,
                 thread=thread_items + [{"from": "system", "text": f"Regenerate to fix this policy issue: {verdict['reason']}"}],
                 client_technical=bool(client.get("technical", False)),
+                policy=policy, channel=channel,
             )
             retry_verdict = checkMessage(draft, policy, context)
             if retry_verdict["verdict"] == "blocked":

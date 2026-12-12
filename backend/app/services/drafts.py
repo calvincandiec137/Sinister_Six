@@ -72,7 +72,9 @@ def create_draft(db: Session, user: User, project: Project, *, channel: str | No
     provider = None if use_template else get_provider()
     if provider is not None:
         try:
-            wrappers, dropped = propose_wrapper(provider, client_placeholder=CLIENT_PLACEHOLDER, channel=channel, topics=topics)
+            wrappers, dropped = propose_wrapper(
+                provider, client_placeholder=CLIENT_PLACEHOLDER, channel=channel, topics=topics, policy=policy,
+            )
             mode = "ai" if wrappers else "template"
         except (LLMUnavailable, LLMRefused, LLMOutputInvalid) as exc:
             ai_error = str(exc)

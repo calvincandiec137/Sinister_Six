@@ -10,7 +10,8 @@ from sqlalchemy.orm import Session
 
 from ..engine.policy import DEFAULT_POLICY, migrate_v3_policy
 from ..errors import AppError, not_found
-from ..models import PolicySettings, PolicyVersion, User, utcnow
+from ..models import PolicySettings, PolicyVersion, Project, User, utcnow
+from .common import regenerate_questions
 
 _TIME_RE = re.compile(r"^(?:[01]\d|2[0-3]):[0-5]\d$")
 _QUESTION_FIELDS = tuple(DEFAULT_POLICY["question_bank"])
@@ -160,7 +161,13 @@ def save_policy(db: Session, user: User, incoming: dict[str, Any]) -> PolicySett
         legacy_daily_cap=current.legacy_daily_cap, summary=_summary(prior, policy),
     ))
     db.flush()
+    _refresh_project_draft_rounds(db, user)
     return current
+
+
+def _refresh_project_draft_rounds(db: Session, user: User) -> None:
+    for project in db.scalars(select(Project).where(Project.owner_id == user.id)).all():
+        regenerate_questions(db, project, force=False)
 
 
 def import_legacy_history(db: Session, user: User, versions: list[dict[str, Any]]) -> list[int]:
@@ -216,4 +223,5 @@ def restore_policy(db: Session, user: User, version: int) -> PolicySettings:
         legacy_daily_cap=row.legacy_daily_cap, summary=f"Restored policy v{version}",
     ))
     db.flush()
+    _refresh_project_draft_rounds(db, user)
     return row

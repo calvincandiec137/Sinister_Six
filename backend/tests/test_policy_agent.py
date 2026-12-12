@@ -161,3 +161,40 @@ def test_agent_endpoint_keeps_the_spec_response_shape(client, use_provider):
     result = response.json()
     assert set(result) == {"brief", "completeness", "draft", "questions_asked", "status", "send_after"}
     assert result["status"] == "awaiting_approval"
+
+
+def test_policy_agent_system_prompt_reflects_policy_and_guardrails(client, use_provider):
+    policy = client.get("/api/policy").json()["policy"]
+    policy["autonomy"] = "auto_send_safe"
+    policy["rules"]["money"] = "send_to_me"
+    policy["rules"]["commitments"] = "block"
+    policy["rules"]["non_question"] = "allow"
+    policy["limits"]["questions_per_message"] = 2
+    policy["question_bank"]["budget"] = "never"
+    assert client.put("/api/policy", json={"policy": policy}).status_code == 200
+
+    provider = use_provider(FakeProvider({
+        "policy_brief_extract": [EXTRACTION],
+        "policy_draft": [{"message": "1. What would make this project done?\n2. When do you need it live?"}],
+        "policy_guardrail": [{"rule": None, "reason": ""}],
+    }))
+    response = client.post("/api/agent/draft", json={
+        "channel": "gmail",
+        "client": {"id": "c_104", "timezone": "UTC", "technical": False},
+        "thread": [{"from": "client", "text": "Need a site for my bakery, 4 pages."}],
+        "messages_sent_today": 0,
+        "followups_sent": 0,
+        "now": "2026-12-12T12:00:00Z",
+    })
+    assert response.status_code == 200, response.text
+    draft_call = next(c for c in provider.calls if c["purpose"] == "policy_draft")
+    system = draft_call["system"]
+    assert "Autonomy (auto_send_safe)" in system
+    assert "Money rule (SEND TO ME)" in system
+    assert "Commitments rule (BLOCK)" in system
+    assert "Non-question rule (ALLOW)" in system
+    assert "ask at most 2 question(s) per message" in system
+    assert "Question bank (never ask about): budget" in system
+    assert "Channel (Gmail)" in system
+    assert "Client is not technical" in system
+    assert "Never ask for passwords, OTPs, payment details, or ID details." in system

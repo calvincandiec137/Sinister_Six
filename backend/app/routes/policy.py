@@ -97,7 +97,7 @@ def test_policy(
         policy, _ = validate_policy(get_policy(db, user).policy)
     else:
         policy, _ = validate_policy(req.policy)
-    verdict = checkMessage(req.message, policy, {"thread": req.thread})
+    verdict = checkMessage(req.message, policy, {"thread": req.thread, "channel": req.channel})
     db.commit()
     return verdict
 

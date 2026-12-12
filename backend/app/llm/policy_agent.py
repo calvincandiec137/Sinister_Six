@@ -3,11 +3,16 @@ from __future__ import annotations
 
 import json
 import re
+from typing import Any
 
 from ..schemas.agents import BriefExtraction, GuardrailClassification, PolicyDraftOutput
 from ..errors import AppError
 from .client import LLMProvider, LLMRefused, LLMUnavailable, get_provider
-from .prompts import BRIEF_EXTRACTION_SYSTEM, BRIEFREADY_DRAFT_SYSTEM, GUARDRAIL_CLASSIFIER_SYSTEM
+from .prompts import (
+    BRIEF_EXTRACTION_SYSTEM,
+    GUARDRAIL_CLASSIFIER_SYSTEM,
+    build_policy_draft_system_prompt,
+)
 from .structured import LLMOutputInvalid, generate
 
 BRIEF_FIELDS = (
@@ -53,10 +58,16 @@ def draft_questions(
     brief: dict[str, str | None],
     thread: list[dict[str, str]],
     client_technical: bool,
+    policy: dict[str, Any] | None = None,
+    channel: str | None = None,
 ) -> str:
-    system = BRIEFREADY_DRAFT_SYSTEM.format(fields=", ".join(fields), n=n)
-    if not client_technical:
-        system += "\nThe client is not technical; avoid jargon and explain choices in everyday language."
+    system = build_policy_draft_system_prompt(
+        policy,
+        fields=fields,
+        n=n,
+        channel=channel,
+        client_technical=client_technical,
+    )
     user = (
         f"<brief>{json.dumps(brief, ensure_ascii=False)}</brief>\n"
         f"<fields_to_ask>{json.dumps(fields, ensure_ascii=False)}</fields_to_ask>\n"

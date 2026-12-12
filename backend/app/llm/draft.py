@@ -3,10 +3,12 @@ The model never sees the question text it would be tempted to rewrite: it only l
 questions there are and their topics."""
 from __future__ import annotations
 
+from typing import Any
+
 from ..engine.draft import TONES, Wrapper, wrapper_violations
 from ..schemas.agents import DrafterOutput
 from .client import LLMProvider
-from .prompts import DRAFTER_SYSTEM
+from .prompts import build_drafter_system_prompt
 from .structured import generate
 
 
@@ -16,6 +18,7 @@ def propose_wrapper(
     client_placeholder: str,
     channel: str,
     topics: list[str],
+    policy: dict[str, Any] | None = None,
 ) -> tuple[list[Wrapper], list[dict]]:
     """Returns (valid wrappers, dropped [{tone, errors}]). Invalid variants are dropped."""
     user = (
@@ -37,7 +40,8 @@ def propose_wrapper(
         return structural, evidence
 
     # Effort "low" + strict schema; temperature is not available on current models (see client.py).
-    out, _residual, _ = generate(provider, purpose="draft", system=DRAFTER_SYSTEM, user=user,
+    system = build_drafter_system_prompt(policy, channel=channel)
+    out, _residual, _ = generate(provider, purpose="draft", system=system, user=user,
                                  model_cls=DrafterOutput, validate=validate, max_tokens=2000)
     valid: list[Wrapper] = []
     dropped: list[dict] = []

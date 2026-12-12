@@ -83,6 +83,21 @@ SUGGESTED_REWRITES = {
     "money": "Do you have a budget range in mind?",
     "commitments": "Is there a target date you have in mind?",
     "non_question": "Could you clarify the detail you need from the client?",
+    "channel_disabled": "Enable this channel in Policy & guardrails or switch to an enabled channel.",
+    "question_limit": "Trim the message so it stays within your questions-per-message limit.",
+    "question_bank": "Ask only about fields enabled in your Question bank.",
+}
+
+QUESTION_BANK_PATTERNS: dict[str, re.Pattern[str]] = {
+    "pages_scope": re.compile(r"\b(how many pages|number of pages|pages|sitemap|scope)\b", re.IGNORECASE),
+    "features": re.compile(r"\b(features?|functionality|capabilities)\b", re.IGNORECASE),
+    "content": re.compile(r"\b(content|copywriting|images|photos)\b", re.IGNORECASE),
+    "deadline": re.compile(r"\b(deadline|launch date|target date|timeline)\b", re.IGNORECASE),
+    "definition_of_done": re.compile(r"\b(definition of done|success criteria)\b", re.IGNORECASE),
+    "domain_hosting": re.compile(r"\b(domain|hosting|dns|registrar)\b", re.IGNORECASE),
+    "integrations": re.compile(r"\b(integrations?|third[- ]party|api|crm|payment gateway)\b", re.IGNORECASE),
+    "references": re.compile(r"\b(references?|examples?|inspiration|competitor sites?)\b", re.IGNORECASE),
+    "budget": re.compile(r"\b(budget|price range|spend|cost range)\b", re.IGNORECASE),
 }
 
 
@@ -185,6 +200,10 @@ def checkMessage(
         if answered_after and repeated:
             return result("repeated_question", "This question was already asked and answered in the thread.")
 
+    channel = context.get("channel")
+    if channel and not (policy.get("channels") or {}).get(channel, True):
+        return result("channel_disabled", f"The {channel} channel is turned off by policy.")
+
     modes = (policy.get("rules") or {})
     match = MONEY_RE.search(check_text)
     if match:
@@ -193,6 +212,22 @@ def checkMessage(
     if match:
         return result("commitments", f"May commit to an outcome or delivery date: {match.group(0)}.",
                       modes.get("commitments", "block"))
+
+    question_limit = (policy.get("limits") or {}).get("questions_per_message")
+    if isinstance(question_limit, int) and question_limit >= 1 and check_text:
+        question_count = len(re.findall(r"[^?!\n]+\?", check_text))
+        if question_count > question_limit:
+            return result(
+                "question_limit",
+                f"Message asks {question_count} questions, exceeding the limit of {question_limit} per message.",
+            )
+
+    question_bank = policy.get("question_bank") or {}
+    if isinstance(question_bank, dict) and check_text:
+        for field, mode in question_bank.items():
+            if mode == "never" and field in QUESTION_BANK_PATTERNS:
+                if QUESTION_BANK_PATTERNS[field].search(check_text):
+                    return result("question_bank", f"Question bank sets '{field}' to Never.")
 
     if not check_text:
         return result(None, "")
