@@ -1,6 +1,7 @@
 """Request and response schemas for the public API (appear in OpenAPI at /docs)."""
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -423,3 +424,48 @@ class QuoteOut(Resp):
     definition_of_done: str
     markdown: str
     html: str
+
+
+class PolicySettingsRequest(Req):
+    policy: dict[str, Any]
+
+
+class PolicyTestRequest(Req):
+    channel: Channel
+    message: str = Field(min_length=1, max_length=8000)
+    policy: dict[str, Any] | None = None
+    thread: list[dict[str, str]] = Field(default_factory=list)
+
+
+class PolicyClient(Req):
+    id: str = Field(min_length=1, max_length=120)
+    timezone: str = "UTC"
+    technical: bool = False
+
+
+class PolicyThreadItem(Req):
+    from_: Literal["client", "freelancer"] = Field(alias="from")
+    text: str = Field(max_length=8000)
+
+
+class PolicyAgentDraftRequest(Req):
+    channel: Channel
+    client: PolicyClient
+    thread: list[PolicyThreadItem]
+    messages_sent_today: int = Field(default=0, ge=0)
+    followups_sent: int = Field(default=0, ge=0)
+    last_client_reply_at: datetime | None = None
+    last_outbound_at: datetime | None = None
+    now: datetime | None = None
+
+
+class PolicyAgentDraftResponse(Resp):
+    brief: dict[str, str | None]
+    completeness: dict[str, int]
+    draft: str
+    questions_asked: list[str]
+    status: Literal[
+        "awaiting_approval", "sent", "held_quiet_hours", "held_rate_limit",
+        "handed_back", "complete", "needs_approval",
+    ]
+    send_after: str | None

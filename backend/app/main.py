@@ -14,7 +14,7 @@ from .config import BACKEND_DIR, get_settings
 from .db import new_session
 from .errors import install_handlers
 from .models import GmailConnection
-from .routes import analyse, clarify, draft, integrations, meta, projects, scope
+from .routes import analyse, clarify, draft, integrations, meta, policy, projects, scope
 from .services.gmail import ensure_watch
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -92,7 +92,7 @@ def create_app(*, migrate: bool = True) -> FastAPI:
     app.add_middleware(CORSMiddleware, allow_origins=get_settings().cors_origins, allow_credentials=False,
                        allow_methods=["GET", "POST", "PATCH", "PUT", "DELETE"], allow_headers=["Authorization", "Content-Type"])
     install_handlers(app)
-    for r in (meta, analyse, clarify, draft, scope, projects, integrations):
+    for r in (meta, analyse, clarify, draft, policy, scope, projects, integrations):
         app.include_router(r.router)
     app.include_router(integrations.webhook_router)
     return app

@@ -14,6 +14,7 @@ from ..llm.structured import LLMOutputInvalid
 from ..models import Approval, Draft, Message, Project, User
 from ..registry.copy import FALLBACK_COPY_STATUS
 from .common import audit, decisions_for, latest_round, now, ser_approval
+from .policy import get_policy, validate_policy
 
 CLIENT_PLACEHOLDER = "[NAME_1]"
 
@@ -22,11 +23,18 @@ def _signature_lines(project: Project) -> list[str]:
     return [ln.strip() for ln in (project.signature or "").splitlines() if ln.strip()]
 
 
-def _variant_payload(w: Wrapper, questions: list[str], project: Project, channel: str) -> dict:
+def _variant_payload(
+    w: Wrapper,
+    questions: list[str],
+    project: Project,
+    channel: str,
+    policy: dict,
+    thread: list[dict[str, str]],
+) -> dict:
     subject = project.thread_subject if channel == "gmail" else None
     a = assemble(w, questions, channel=channel, subject=subject, signature=project.signature)
     verdict = final_message_check(a.body, approved_lines=[w.greeting, w.intro, w.closing, *_signature_lines(project)],
-                                  questions=questions, channel=channel, subject=subject)
+                                  questions=questions, channel=channel, subject=subject, policy=policy, thread=thread)
     return {"tone": a.tone, "source": a.source, "subject": a.subject, "greeting": a.greeting, "intro": a.intro,
             "closing": a.closing, "body": a.body, "verdict": verdict}
 
@@ -44,6 +52,17 @@ def create_draft(db: Session, user: User, project: Project, *, channel: str | No
     channel = channel or project.channel
     if channel not in ("gmail", "whatsapp"):
         raise AppError(400, "INVALID_CHANNEL", "Channel must be gmail or whatsapp.")
+    policy_row = get_policy(db, user)
+    policy, _ = validate_policy(policy_row.policy)
+    if not policy["channels"].get(channel, False):
+        raise AppError(403, "CHANNEL_DISABLED", f"The {channel} channel is turned off by policy.")
+    thread_messages = db.scalars(
+        select(Message).where(Message.project_id == project.id).order_by(Message.id)
+    ).all()
+    thread = [
+        {"from": "freelancer" if item.kind == "outbound" else "client", "text": item.masked_text}
+        for item in thread_messages
+    ]
 
     labels = {d.key: d.label for d in decisions_for(db, project)}
     topics = sorted({labels.get(k, k) for q in qs for k in q.closes}) or ["project details"]
@@ -53,12 +72,14 @@ def create_draft(db: Session, user: User, project: Project, *, channel: str | No
     provider = None if use_template else get_provider()
     if provider is not None:
         try:
-            wrappers, dropped = propose_wrapper(provider, client_placeholder=CLIENT_PLACEHOLDER, channel=channel, topics=topics)
+            wrappers, dropped = propose_wrapper(
+                provider, client_placeholder=CLIENT_PLACEHOLDER, channel=channel, topics=topics, policy=policy,
+            )
             mode = "ai" if wrappers else "template"
         except (LLMUnavailable, LLMRefused, LLMOutputInvalid) as exc:
             ai_error = str(exc)
-    variants = [_variant_payload(w, texts, project, channel) for w in wrappers]
-    plain = _variant_payload(fallback_wrapper("plain"), texts, project, channel)
+    variants = [_variant_payload(w, texts, project, channel, policy, thread) for w in wrappers]
+    plain = _variant_payload(fallback_wrapper("plain"), texts, project, channel, policy, thread)
     variants.append(plain)  # the plain template is always available, with or without a model
 
     d = Draft(project_id=project.id, round_id=rnd.id, channel=channel,
@@ -88,8 +109,17 @@ def submit_for_approval(db: Session, user: User, project: Project, *, draft_id: 
     if not text:
         raise AppError(400, "EMPTY_INPUT", "The message is empty.")
     questions = [q["text"] for q in d.questions]
+    policy_row = get_policy(db, user)
+    policy, _ = validate_policy(policy_row.policy)
+    thread_messages = db.scalars(
+        select(Message).where(Message.project_id == project.id).order_by(Message.id)
+    ).all()
+    thread = [
+        {"from": "freelancer" if item.kind == "outbound" else "client", "text": item.masked_text}
+        for item in thread_messages
+    ]
     verdict = final_message_check(text, approved_lines=[variant["greeting"], variant["intro"], variant["closing"], *_signature_lines(project)],
-                                  questions=questions, channel=d.channel, subject=d.subject)
+                                  questions=questions, channel=d.channel, subject=d.subject, policy=policy, thread=thread)
     is_edited = edited or text != variant["body"].strip()
     if not verdict["allowed"]:
         raise AppError(422, "POLICY_BLOCKED", "The message breaks a policy rule. Fix it before sending for approval.",

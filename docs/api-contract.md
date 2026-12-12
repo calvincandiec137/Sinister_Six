@@ -50,7 +50,20 @@ so the UI always renders server state.
 | `POST/PATCH/DELETE /api/projects/{id}/exclusions[/{eid}]` | Not Included editor (delete is soft) |
 | `GET /api/projects/{id}/timeline` | Audit events, chronological, `actor: user \| ai \| system` |
 | `GET /api/me` | Current user |
+| `GET /api/policy` | Current v4 account policy (+ separate legacy daily-cap compatibility value) |
+| `PUT /api/policy` | Save a v4 policy; legacy v1-v3 settings are translated at the API boundary |
+| `GET /api/policy/history` | Version history, including imported v1-v3 browser history |
+| `POST /api/policy/history/import` | Import previously browser-stored v1-v3 policy snapshots |
+| `POST /api/policy/restore` | Restore a history version as a new current version |
+| `POST /api/policy/test` | `{channel, message, policy? , thread?}` → shared guardrail verdict |
+| `POST /api/agent/draft` | `{channel, client, thread, messages_sent_today, followups_sent}` → policy-controlled brief and draft |
 
 The original intended contract from the brief is fully covered. The paths match it except that approvals
 also have a queue (`/api/approvals`) and decision endpoints, and proposals, findings and questions
 have their own action endpoints.
+
+The policy tester returns `{verdict, rule, reason, suggested_rewrite}`. The agent draft returns
+`brief`, `completeness`, `draft`, `questions_asked`, `status`, and `send_after`. Because this backend
+has no Gmail/WhatsApp dispatch adapters or background scheduler, auto-send-safe drafts are not
+reported as transmitted: they remain awaiting approval unless a sender is injected by the deployment.
+Follow-up and quiet-hour decisions are persisted in the agent log and evaluated when the pipeline runs.

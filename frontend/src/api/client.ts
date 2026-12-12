@@ -1,7 +1,8 @@
 // Real API client. All state-changing operations go through the backend; nothing is mocked.
 import type {
-  ApiErrorBody, Approval, Brief, ChannelId, Dashboard, DraftResponse, GmailConnectionStatus, GmailMessage, GmailSendResult, Health, InboxNotifications, MissingItem, QuoteProposal, Registry,
-  Status, TimelineEvent, Workspace,
+  ApiErrorBody, Approval, Brief, ChannelId, Dashboard, DraftResponse, GmailConnectionStatus, GmailMessage, GmailSendResult, Health, InboxNotifications, LegacyPolicyHistoryInput, MissingItem,
+  PolicyAgentDraftRequest, PolicyAgentDraftResponse, PolicyHistoryResponse, PolicyResponse, PolicyTestRequest,
+  PolicyTestResult, PolicyV4, QuoteProposal, Registry, Status, TimelineEvent, Workspace,
 } from '../types/api';
 
 const BASE = (import.meta.env.VITE_API_BASE as string | undefined) ?? '';
@@ -144,4 +145,14 @@ export const api = {
   deleteProject: (id: number) =>
     request<{ deleted: boolean; project_id: number }>('DELETE', `/api/projects/${id}`),
   timeline: (id: number) => request<TimelineEvent[]>('GET', `/api/projects/${id}/timeline`),
+  policy: () => request<PolicyResponse>('GET', '/api/policy'),
+  savePolicy: (policy: PolicyV4) => request<PolicyResponse>('PUT', '/api/policy', { policy }),
+  policyHistory: () => request<PolicyHistoryResponse>('GET', '/api/policy/history'),
+  importPolicyHistory: (versions: LegacyPolicyHistoryInput[]) =>
+    request<{ imported_versions: number[] }>('POST', '/api/policy/history/import', { versions }),
+  restorePolicy: (version: number) =>
+    request<PolicyResponse>('POST', '/api/policy/restore', { version }),
+  testPolicy: (body: PolicyTestRequest) => request<PolicyTestResult>('POST', '/api/policy/test', body),
+  agentDraft: (body: PolicyAgentDraftRequest) =>
+    request<PolicyAgentDraftResponse>('POST', '/api/agent/draft', body),
 };

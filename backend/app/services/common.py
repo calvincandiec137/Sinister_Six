@@ -131,6 +131,13 @@ def latest_round(db: Session, project: Project, status: str | None = None) -> Qu
     return db.scalars(q.order_by(QuestionRound.id.desc()).limit(1)).first()
 
 
+def _owner_policy(db: Session, owner_id: int) -> dict[str, Any]:
+    from ..engine.policy import DEFAULT_POLICY
+    from ..models import PolicySettings
+    row = db.scalar(select(PolicySettings).where(PolicySettings.owner_id == owner_id))
+    return row.policy if row is not None and isinstance(row.policy, dict) else DEFAULT_POLICY
+
+
 def regenerate_questions(db: Session, project: Project, *, force: bool = False) -> QuestionRound | None:
     """Create a fresh draft round from the current open items. An existing draft round is replaced
     only if it has no user edits (or force=True); sent rounds are never touched."""
@@ -141,7 +148,7 @@ def regenerate_questions(db: Session, project: Project, *, force: bool = False) 
         if has_edits and not force:
             return current
         current.status = "superseded"
-    cands = generate_questions(decisions_for(db, project), max_questions=MAX_QUESTIONS)
+    cands = generate_questions(decisions_for(db, project), max_questions=MAX_QUESTIONS, policy=_owner_policy(db, project.owner_id))
     rnd = QuestionRound(project_id=project.id, status="draft")
     db.add(rnd)
     db.flush()
