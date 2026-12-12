@@ -358,7 +358,7 @@ export const SecurityScreen: React.FC = () => {
           <Card className="stack-4">
             <div className="row-between">
               <div className="stack-1">
-                <h2>Demo audit log</h2>
+                <h2>Audit log</h2>
                 <span className="subtle">Simulated inbox sends in this browser. Each project’s real history is in its Timeline tab.</span>
               </div>
               <div className="row">

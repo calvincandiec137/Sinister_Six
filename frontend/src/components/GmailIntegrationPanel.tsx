@@ -204,7 +204,7 @@ export const GmailIntegrationPanel: React.FC<{ showMessages?: boolean }> = ({ sh
               }}>Mark read</Button>
             </div>
           ))}
-          <div className="row-between"><h4>Recent messages</h4><span className="subtle">Last 14 days · only messages matching BriefReady, client, freelance, freelancer or freelancing</span></div>
+          <div className="row-between"><h4>Recent messages</h4><span className="subtle">Only sent and received messages matching your project settings</span></div>
           {messages.length === 0 ? <p className="subtle">No synced Gmail messages yet. Choose Sync Gmail.</p> : messages.map((message) => (
             <details key={message.id} className="br-card br-card-sm">
               <summary style={{ cursor: 'pointer' }}>

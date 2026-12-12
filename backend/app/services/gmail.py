@@ -25,15 +25,15 @@ OAUTH_SCOPES = [
     "https://www.googleapis.com/auth/gmail.modify",
 ]
 
-# Gmail applies this OR group server-side. The local check uses the same narrow
-# terms so unrelated messages in a matching thread are not stored.
-WORK_QUERY = '{briefready "brief ready" client freelance freelancer freelancing}'
-WORK_KEYWORDS = re.compile(r"\b(?:brief\s*ready|client|freelance|freelancer|freelancing)\b", re.I)
+# Gmail applies this subject filter server-side. The local check enforces the same
+# rule so unrelated messages are never stored.
+WORK_QUERY = "subject:BriefReady"
+WORK_KEYWORDS = re.compile(r"\bbriefready\b", re.I)
 
 
 def is_client_work_message(message: dict[str, Any]) -> bool:
-    searchable = " ".join(str(message.get(key) or "") for key in ("subject", "snippet", "plaintextBody"))
-    return bool(WORK_KEYWORDS.search(searchable))
+    subject = str(message.get("subject") or "")
+    return bool(WORK_KEYWORDS.search(subject))
 
 
 def settings_for_connection() -> dict[str, Any]:
@@ -200,8 +200,8 @@ def sync_inbox(db: Session, user: User, connection: GmailConnection) -> dict[str
     db.commit()
     return {"threads_checked": matched_count,
             "messages_checked": len(message_ids), **counts,
-            "filter_keywords": ["BriefReady", "brief ready", "client", "freelance", "freelancer", "freelancing"],
-            "filter_scope": "inbox, last 14 days; only matching messages are saved",
+            "filter_keywords": ["subject:BriefReady"],
+            "filter_scope": "inbox, last 14 days; only messages with BriefReady in the subject line are saved",
             "last_sync_at": connection.last_sync_at.isoformat()}
 
 
@@ -317,10 +317,67 @@ def sync_history_notification(db: Session, connection: GmailConnection, incoming
     return counts
 
 
+def _normalize_subject(subject: str | None) -> str:
+    value = (subject or "").strip()
+    while True:
+        updated = re.sub(r"^(?:re|fwd?)\s*:\s*", "", value, flags=re.I).strip()
+        if updated == value:
+            break
+        value = updated
+    return value.casefold()
+
+
+def _message_matches_project(
+    row: GmailMessage,
+    *,
+    project_id: int,
+    contact_email: str | None,
+    thread_subject: str | None,
+) -> bool:
+    if row.project_id == project_id:
+        return True
+    email = (contact_email or "").strip().casefold()
+    subj = _normalize_subject(thread_subject)
+    if not email and not subj:
+        return False
+    participants = " ".join([row.sender or "", *(str(r) for r in (row.recipients or []))])
+    email_ok = bool(email) and email in participants.casefold()
+    subj_ok = bool(subj) and _normalize_subject(row.subject) == subj
+    if email and subj:
+        return email_ok and subj_ok
+    return email_ok or subj_ok
+
+
+def _user_project_filters(db: Session, user: User) -> list[tuple[int, str | None, str | None]]:
+    from ..models import Client, Project
+
+    return list(db.execute(
+        select(Project.id, Client.contact_email, Project.thread_subject)
+        .join(Client, Client.id == Project.client_id)
+        .where(Project.owner_id == user.id)
+    ).all())
+
+
+def _message_matches_any_project(row: GmailMessage, project_rows: list[tuple[int, str | None, str | None]]) -> bool:
+    return any(
+        _message_matches_project(
+            row,
+            project_id=pid,
+            contact_email=email,
+            thread_subject=subj,
+        )
+        for pid, email, subj in project_rows
+    )
+
+
 def list_messages(db: Session, user: User, *, limit: int = 50) -> list[dict[str, Any]]:
+    project_rows = _user_project_filters(db, user)
+    if not project_rows:
+        return []
     rows = db.scalars(select(GmailMessage).where(GmailMessage.owner_id == user.id)
-                      .order_by(GmailMessage.received_at.desc(), GmailMessage.id.desc()).limit(limit)).all()
-    return [message_out(row) for row in rows]
+                      .order_by(GmailMessage.received_at.desc(), GmailMessage.id.desc())).all()
+    matched = [row for row in rows if _message_matches_any_project(row, project_rows)]
+    return [message_out(row) for row in matched[:limit]]
 
 
 def message_out(row: GmailMessage) -> dict[str, Any]:
@@ -332,17 +389,22 @@ def message_out(row: GmailMessage) -> dict[str, Any]:
 
 
 def list_notifications(db: Session, user: User, *, unread: bool) -> dict[str, Any]:
-    query = select(InboxNotification).where(InboxNotification.owner_id == user.id)
-    if unread:
-        query = query.where(InboxNotification.read_at.is_(None))
-    rows = db.scalars(query.order_by(InboxNotification.created_at.desc()).limit(100)).all()
-    from sqlalchemy import func
-    unread_count = db.scalar(select(func.count(InboxNotification.id)).where(
-        InboxNotification.owner_id == user.id, InboxNotification.read_at.is_(None))) or 0
-    return {"unread_count": int(unread_count), "items": [
+    project_rows = _user_project_filters(db, user)
+    if not project_rows:
+        return {"unread_count": 0, "items": []}
+    rows = db.execute(
+        select(InboxNotification, GmailMessage)
+        .join(GmailMessage, GmailMessage.id == InboxNotification.gmail_message_id)
+        .where(InboxNotification.owner_id == user.id)
+        .order_by(InboxNotification.created_at.desc())
+    ).all()
+    matched = [(notif, msg) for notif, msg in rows if _message_matches_any_project(msg, project_rows)]
+    unread_count = sum(1 for notif, _ in matched if notif.read_at is None)
+    visible = [notif for notif, _ in matched if (not unread or notif.read_at is None)][:100]
+    return {"unread_count": unread_count, "items": [
         {"id": row.id, "gmail_message_id": row.gmail_message_id, "title": row.title, "preview": row.preview,
          "created_at": row.created_at.isoformat(), "read": row.read_at is not None}
-        for row in rows
+        for row in visible
     ]}
 
 

@@ -44,7 +44,7 @@ export const DraftPanel: React.FC = () => {
   const [draft, setDraft] = useState<DraftResponse | null>(null);
   const [tone, setTone] = useState<string>('friendly');
   const [texts, setTexts] = useState<Record<string, string>>({});
-  const [channel, setChannel] = useState<ChannelId>(ws.project.channel);
+  const [channel, setChannel] = useState<ChannelId>('gmail');
   const pid = ws.project.id;
   const round = ws.question_round;
   const selected = round?.questions.filter((q) => q.selected) ?? [];
@@ -90,8 +90,8 @@ export const DraftPanel: React.FC = () => {
           <div className="row" style={{ alignItems: 'flex-end' }}>
             <div style={{ minWidth: 150 }}>
               <Select id="draft-channel" label="Channel" value={channel} onChange={(e) => setChannel(e.target.value as ChannelId)}>
-                <option value="whatsapp">WhatsApp</option>
                 <option value="gmail">Gmail</option>
+                <option value="whatsapp">WhatsApp</option>
               </Select>
             </div>
             <Button variant={draft ? 'secondary' : 'primary'} disabled={!!busy} onClick={() => generate(false)}>
@@ -104,7 +104,7 @@ export const DraftPanel: React.FC = () => {
             {round.status === 'sent' && ' This round was already sent; start a new round on the left to ask again.'}
           </p>
           {channel === 'gmail' && !ws.project.thread_subject && (
-            <Banner tone="warning">Gmail drafts reuse the existing thread subject exactly. Set it in project Settings.</Banner>
+            <Banner tone="warning">Gmail will be sent to 02noemailid@gmail.com as default.You can change it in the Project setting at the top right of this page.</Banner>
           )}
         </div>
       )}

@@ -342,6 +342,7 @@ export const PolicyScreen: React.FC = () => {
       {loading ? (
         <LoadingBlock label="Loading saved policy" cards={4} />
       ) : draft ? (
+        <div className="stack-5">
         <div className="policy-grid">
           <div className="stack-5">
             <Card className="stack-4">
@@ -608,8 +609,10 @@ export const PolicyScreen: React.FC = () => {
                 <li>Never re-ask an answered question</li>
               </ul>
             </Card>
+          </div>
+        </div>
 
-            <Card className="stack-4">
+        <Card className="stack-4">
               <h2>Policy history</h2>
               {history.length === 0 ? (
                 <p className="muted">No saved versions yet.</p>
@@ -659,7 +662,6 @@ export const PolicyScreen: React.FC = () => {
                 </div>
               )}
             </Card>
-          </div>
         </div>
       ) : null}
     </div>
