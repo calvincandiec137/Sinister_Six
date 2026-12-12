@@ -32,6 +32,9 @@ def patch_project(project_id: int, req: ProjectPatch, db: Session = Depends(get_
         if val is not None and val != getattr(project, field):
             setattr(project, field, val.strip() if isinstance(val, str) and field != "signature" else val)
             changes[field] = val if field != "signature" else "(updated)"
+    if req.contact_email is not None and req.contact_email.strip() != (project.client.contact_email or ""):
+        project.client.contact_email = req.contact_email.strip()[:255] or None
+        changes["contact_email"] = "(updated)"
     if changes:
         audit(db, project, user, "user", "project_updated", "Project settings updated.", changes)
     if req.clear_project_type:

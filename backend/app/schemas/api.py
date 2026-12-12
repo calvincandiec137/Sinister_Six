@@ -160,11 +160,12 @@ class ApprovalOut(Resp):
     final_text: str
     edited: bool
     policy: dict[str, Any]
-    status: Literal["pending", "approved", "rejected", "sent_manually"]
+    status: Literal["pending", "approved", "rejected", "sent_manually", "sent"]
     created_at: str
     decided_at: str | None
     project_name: str | None = None
     client_name: str | None = None
+    recipient: str | None = None
 
 
 class ProjectInfo(Resp):
@@ -211,7 +212,9 @@ class Workspace(Resp):
 
 class AnalyseRequest(Req):
     project_id: int | None = Field(default=None, description="Retry analysis of an existing project's saved request.")
+    gmail_message_id: int | None = Field(default=None, description="Create this brief from a synced Gmail message.")
     client_name: str = Field(default="Client", max_length=120)
+    contact_email: str | None = Field(default=None, max_length=255)
     business: str = Field(default="", max_length=120)
     project_name: str | None = Field(default=None, max_length=200)
     channel: Channel = "whatsapp"
@@ -297,6 +300,7 @@ class ProjectPatch(Req):
     channel: Channel | None = None
     thread_subject: str | None = Field(default=None, max_length=300)
     signature: str | None = Field(default=None, max_length=1000)
+    contact_email: str | None = Field(default=None, max_length=255)
     project_type: str | None = None
     clear_project_type: bool = False
 
@@ -337,6 +341,15 @@ class ApprovalSubmit(Req):
 
 class ApprovalDecision(Req):
     action: Literal["approve", "reject", "mark_sent"]
+
+
+class GmailReplyRequest(Req):
+    body: str = Field(min_length=1, max_length=8000)
+    request_id: str = Field(min_length=16, max_length=64, description="Client-generated idempotency key for this explicit send click.")
+
+
+class GmailGoogleApproval(Req):
+    choice: Literal["ALLOW_ONCE", "DENY_ONCE"]
 
 
 class FindingAction(Req):

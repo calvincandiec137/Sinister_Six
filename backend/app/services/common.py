@@ -214,6 +214,7 @@ def ser_approval(a: Approval, project: Project | None = None) -> dict[str, Any]:
     if project is not None:
         out["project_name"] = project.name
         out["client_name"] = project.client.name if project.client else None
+        out["recipient"] = project.client.contact_email if project.client else None
     return out
 
 
@@ -259,7 +260,8 @@ def workspace(db: Session, project: Project) -> dict[str, Any]:
             "brief_version": project.brief_version,
             "created_at": project.created_at.isoformat(), "updated_at": project.updated_at.isoformat(),
         },
-        "client": {"id": project.client.id, "name": project.client.name, "business": project.client.business},
+        "client": {"id": project.client.id, "name": project.client.name, "business": project.client.business,
+                   "contact_email": project.client.contact_email},
         "analysis": {
             "status": project.analysis_status, "mode": project.analysis_mode, "error": project.analysis_error,
             "injection_suspected": project.injection_suspected, "vague_terms": project.vague_terms or [],
@@ -275,5 +277,5 @@ def workspace(db: Session, project: Project) -> dict[str, Any]:
         "proposals": [ser_proposal(p) for p in proposals],
         "findings": [ser_finding(f) for f in findings],
         "exclusions": [{"id": e.id, "text": e.text, "source": e.source} for e in excl],
-        "approvals": [ser_approval(a) for a in approvals],
+        "approvals": [ser_approval(a, project) for a in approvals],
     }

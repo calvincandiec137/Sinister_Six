@@ -12,6 +12,7 @@ from ..ratelimit import ai_rate_limit
 from ..schemas.api import ApprovalDecision, ApprovalOut, ApprovalSubmit, DraftRequest, DraftResponse
 from ..services.common import get_project, ser_approval
 from ..services.drafts import create_draft, decide_approval, submit_for_approval
+from ..services.gmail_send import send_approved_gmail
 
 router = APIRouter(prefix="/api", tags=["Agent 3 — Drafter & approvals"])
 
@@ -52,3 +53,12 @@ def decide(approval_id: int, req: ApprovalDecision, db: Session = Depends(get_db
     out = decide_approval(db, user, a, project, req.action)
     db.commit()
     return out
+
+
+@router.post("/approvals/{approval_id}/send-gmail", summary="Send an approved Gmail draft to its client")
+def send_gmail(approval_id: int, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    approval = db.get(Approval, approval_id)
+    if approval is None:
+        raise not_found("Approval")
+    project = get_project(db, user, approval.project_id)
+    return send_approved_gmail(db, user, approval, project)

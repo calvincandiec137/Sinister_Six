@@ -55,3 +55,10 @@ def get_db() -> Iterator[Session]:
         yield db
     finally:
         db.close()
+
+
+def new_session() -> Session:
+    """Create a standalone session for application background tasks."""
+    get_engine()
+    assert _SessionLocal is not None
+    return _SessionLocal()
