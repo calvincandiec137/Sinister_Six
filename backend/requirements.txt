@@ -9,3 +9,5 @@ pydantic>=2.7
 python-dotenv>=1.0
 # AI mode (Groq). Without GROQ_API_KEY the app runs in rules-only mode.
 groq>=1.0
+# Proposal PDF export (pure Python; uses Pillow and fontTools).
+fpdf2>=2.8

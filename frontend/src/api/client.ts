@@ -1,7 +1,7 @@
 // Real API client. All state-changing operations go through the backend; nothing is mocked.
 import type {
   ApiErrorBody, Approval, Brief, ChannelId, Dashboard, DraftResponse, Health, MissingItem, QuoteProposal, Registry,
-  Status, TimelineEvent, Workspace,
+  Status, TimelineEvent, Workspace, ProposalState,
 } from '../types/api';
 
 const BASE = (import.meta.env.VITE_API_BASE as string | undefined) ?? '';
@@ -131,4 +131,36 @@ export const api = {
   deleteProject: (id: number) =>
     request<{ deleted: boolean; project_id: number }>('DELETE', `/api/projects/${id}`),
   timeline: (id: number) => request<TimelineEvent[]>('GET', `/api/projects/${id}/timeline`),
+  proposal: (id: number) => request<ProposalState>('GET', `/api/projects/${id}/proposal`),
+  approveBrief: (id: number) => request<ProposalState>('POST', `/api/projects/${id}/brief/approve`),
+  confirmProposalFeatures: (id: number, items: unknown[]) =>
+    request<ProposalState>('PUT', `/api/projects/${id}/proposal/features`, { items }),
+  generateProposal: (id: number, replaceCustomisations = false) =>
+    request<ProposalState>('POST', `/api/projects/${id}/proposal/generate`, { replace_customisations: replaceCustomisations }),
+  patchProposal: (id: number, body: Record<string, unknown>) =>
+    request<ProposalState>('PATCH', `/api/projects/${id}/proposal`, body),
+  addProposalTask: (id: number, body: { component: string; name: string; hours: string }) =>
+    request<ProposalState>('POST', `/api/projects/${id}/proposal/tasks`, body),
+  patchProposalTask: (id: number, taskId: number, body: Record<string, unknown>) =>
+    request<ProposalState>('PATCH', `/api/projects/${id}/proposal/tasks/${taskId}`, body),
+  deleteProposalTask: (id: number, taskId: number) =>
+    request<ProposalState>('DELETE', `/api/projects/${id}/proposal/tasks/${taskId}`),
+  addProposalComponent: (id: number, name: string) =>
+    request<ProposalState>('POST', `/api/projects/${id}/proposal/components`, { name }),
+  renameProposalComponent: (id: number, oldName: string, newName: string) =>
+    request<ProposalState>('PATCH', `/api/projects/${id}/proposal/components`, { old: oldName, new: newName }),
+  deleteProposalComponent: (id: number, name: string) =>
+    request<ProposalState>('DELETE', `/api/projects/${id}/proposal/components?name=${encodeURIComponent(name)}`),
+  proposalPdf: async (id: number, acknowledgeChanges = false): Promise<Blob> => {
+    const headers: Record<string, string> = {};
+    const token = getToken();
+    if (token) headers.Authorization = `Bearer ${token}`;
+    const res = await fetch(`${BASE}/api/projects/${id}/proposal/pdf?acknowledge_changes=${acknowledgeChanges}`, { headers });
+    if (!res.ok) {
+      let body: ApiErrorBody = { code: `HTTP_${res.status}`, message: `Request failed (${res.status}).` };
+      try { body = ((await res.json()) as { error?: ApiErrorBody }).error ?? body; } catch { /* non-JSON error */ }
+      throw new ApiError(res.status, body);
+    }
+    return res.blob();
+  },
 };
