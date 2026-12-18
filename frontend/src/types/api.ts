@@ -328,6 +328,55 @@ export interface ProposalState {
   changes: string[];
 }
 
+export interface InvoiceDetails {
+  invoice_number: string;
+  invoice_date: string;
+  due_date: string;
+  payment_terms: string;
+  currency: string;
+  client_address: string;
+  client_email: string;
+  client_phone: string;
+  client_gstin: string;
+  title: string;
+  description: string;
+  deliverables: string;
+  notes: string;
+  account_holder: string;
+  bank_name: string;
+  account_number: string;
+  ifsc_code: string;
+  branch_name: string;
+  upi_id: string;
+  payment_instructions: string;
+}
+
+export interface InvoiceRecord {
+  id: number;
+  project_id: number;
+  proposal_id: number;
+  invoice_number: string;
+  amount: string;
+  proposal_revision: number;
+  currency: string;
+  details: Omit<InvoiceDetails, 'invoice_number' | 'currency'> & { client_name: string; project_name: string };
+  created_at: string;
+  updated_at: string;
+}
+
+export interface InvoiceState {
+  invoice: InvoiceRecord | null;
+  freelancer: { name: string; business_name: string; email: string; phone: string; address: string; gstin: string };
+  client_name: string;
+  project_name: string;
+  proposal_available: boolean;
+  current_proposal_amount: string | null;
+  current_proposal_revision: number | null;
+  amount_changed: boolean;
+  can_create: boolean;
+  unavailable_reason: string | null;
+}
+
 export interface BriefRow {
   decision_id: string;
   label: string;

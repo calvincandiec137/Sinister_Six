@@ -340,3 +340,18 @@ class ProposalTask(Base):
     hours: Mapped[Decimal] = mapped_column(DecimalString())
     is_manually_edited: Mapped[bool] = mapped_column(Boolean, default=False)
     proposal: Mapped[Proposal] = relationship(back_populates="tasks")
+
+
+class Invoice(Base):
+    """One saved invoice per project, with the proposal amount captured as an immutable snapshot."""
+    __tablename__ = "invoices"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), unique=True, index=True)
+    proposal_id: Mapped[int] = mapped_column(ForeignKey("proposals.id", ondelete="RESTRICT"), index=True)
+    invoice_number: Mapped[str] = mapped_column(String(100), unique=True)
+    amount: Mapped[Decimal] = mapped_column(DecimalString())
+    proposal_revision: Mapped[int] = mapped_column(Integer)
+    currency: Mapped[str] = mapped_column(String(3), default="INR")
+    details: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)

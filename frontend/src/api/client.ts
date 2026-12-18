@@ -1,7 +1,7 @@
 // Real API client. All state-changing operations go through the backend; nothing is mocked.
 import type {
   ApiErrorBody, Approval, Brief, ChannelId, Dashboard, DraftResponse, Health, MissingItem, QuoteProposal, Registry,
-  Status, TimelineEvent, Workspace, ProposalState,
+  Status, TimelineEvent, Workspace, ProposalState, InvoiceDetails, InvoiceState,
 } from '../types/api';
 
 const BASE = (import.meta.env.VITE_API_BASE as string | undefined) ?? '';
@@ -156,6 +156,22 @@ export const api = {
     const token = getToken();
     if (token) headers.Authorization = `Bearer ${token}`;
     const res = await fetch(`${BASE}/api/projects/${id}/proposal/pdf?acknowledge_changes=${acknowledgeChanges}`, { headers });
+    if (!res.ok) {
+      let body: ApiErrorBody = { code: `HTTP_${res.status}`, message: `Request failed (${res.status}).` };
+      try { body = ((await res.json()) as { error?: ApiErrorBody }).error ?? body; } catch { /* non-JSON error */ }
+      throw new ApiError(res.status, body);
+    }
+    return res.blob();
+  },
+  invoice: (id: number) => request<InvoiceState>('GET', `/api/projects/${id}/invoice`),
+  createInvoice: (id: number, details: InvoiceDetails) => request<InvoiceState>('POST', `/api/projects/${id}/invoice`, details),
+  patchInvoice: (id: number, details: InvoiceDetails) => request<InvoiceState>('PATCH', `/api/projects/${id}/invoice`, details),
+  refreshInvoiceAmount: (id: number) => request<InvoiceState>('POST', `/api/projects/${id}/invoice/refresh-amount`, { confirm: true }),
+  invoicePdf: async (id: number): Promise<Blob> => {
+    const headers: Record<string, string> = {};
+    const token = getToken();
+    if (token) headers.Authorization = `Bearer ${token}`;
+    const res = await fetch(`${BASE}/api/projects/${id}/invoice/pdf`, { headers });
     if (!res.ok) {
       let body: ApiErrorBody = { code: `HTTP_${res.status}`, message: `Request failed (${res.status}).` };
       try { body = ((await res.json()) as { error?: ApiErrorBody }).error ?? body; } catch { /* non-JSON error */ }

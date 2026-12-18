@@ -23,6 +23,7 @@ import { RepliesTab } from './RepliesTab';
 import { ScopeTab } from './ScopeTab';
 import { BriefTab } from './BriefTab';
 import { ProposalTab } from './ProposalTab';
+import { InvoiceTab } from './InvoiceTab';
 import { TimelineTab } from './TimelineTab';
 import { SettingsModal } from './SettingsModal';
 
@@ -33,11 +34,12 @@ const TABS: { id: TabId; label: string }[] = [
   { id: 'scope', label: 'Scope' },
   { id: 'brief', label: 'Brief' },
   { id: 'proposal', label: 'Proposal' },
+  { id: 'invoice', label: 'Invoice' },
   { id: 'history', label: 'History' },
 ];
 
 /** Without an account: review, questions and reply follow-ups only. */
-const GATED_TABS: TabId[] = ['scope', 'brief', 'proposal', 'history'];
+const GATED_TABS: TabId[] = ['scope', 'brief', 'proposal', 'invoice', 'history'];
 
 export const ProjectScreen: React.FC = () => {
   const { projectId } = useParams<{ projectId: string }>();
@@ -203,12 +205,13 @@ export const ProjectScreen: React.FC = () => {
           {tab === 'ask' && <AskTab />}
           {tab === 'replies' && <RepliesTab />}
           {locked && GATED_TABS.includes(tab) ? (
-            <LockedPanel what={tab === 'scope' ? 'Scope checks' : tab === 'brief' ? 'The brief document' : tab === 'proposal' ? 'The proposal builder' : 'Change history'} />
+            <LockedPanel what={tab === 'scope' ? 'Scope checks' : tab === 'brief' ? 'The brief document' : tab === 'proposal' ? 'The proposal builder' : tab === 'invoice' ? 'The invoice builder' : 'Change history'} />
           ) : (
             <>
               {tab === 'scope' && <ScopeTab />}
               {tab === 'brief' && <BriefTab />}
               {tab === 'proposal' && <ProposalTab />}
+              {tab === 'invoice' && <InvoiceTab />}
               {tab === 'history' && <TimelineTab />}
             </>
           )}

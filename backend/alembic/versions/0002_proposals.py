@@ -1,7 +1,7 @@
 """proposal builder: brief approvals, proposals, proposal tasks
 
 Revision ID: 0002
-Revises: 0001
+Revises: 0006
 Create Date: 2026-12-17
 """
 from alembic import op
@@ -9,7 +9,7 @@ import sqlalchemy as sa
 
 
 revision = '0002'
-down_revision = '0001'
+down_revision = '0006'
 branch_labels = None
 depends_on = None
 
