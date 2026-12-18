@@ -138,13 +138,20 @@ export const InvoiceTab: React.FC = () => {
       <section className="br-card stack-3" aria-label="Invoice details">
         <section className="stack-3"><div><h3 className="section-label">Client</h3><p className="strong">{state.client_name}</p><p className="subtle">Name is linked to this project and is not editable here.</p></div></section>
         <div className="grid-2">
-          {groups.map((group) => <section key={group} className="stack-3" style={{ gridColumn: group === 'Invoice description' ? '1 / -1' : undefined }}>
-            <h3 className="section-label">{group}</h3>
-            {group === 'Invoice information' && <Input id="invoice-currency" label="Currency" value="INR · Indian Rupee (from Proposal)" readOnly />}
-            <div className="stack-3">{fields.filter((item) => item.section === group).map((item) => item.multiline
-              ? <Textarea key={item.key} id={`invoice-${item.key}`} label={item.label} value={form[item.key]} disabled={readonly} onChange={(e) => change(item.key, e.target.value)} />
-              : <Input key={item.key} id={`invoice-${item.key}`} label={item.label} type={item.type ?? 'text'} value={form[item.key]} disabled={readonly} onChange={(e) => change(item.key, e.target.value)} />)}</div>
-          </section>)}
+          {groups.map((group) => {
+            const fullWidth = group === 'Invoice description' || group === 'Payment information';
+            return (
+              <section key={group} className="stack-3" style={{ gridColumn: fullWidth ? '1 / -1' : undefined }}>
+                <h3 className="section-label">{group}</h3>
+                {group === 'Invoice information' && <Input id="invoice-currency" label="Currency" value="INR · Indian Rupee (from Proposal)" readOnly />}
+                <div className={group === 'Payment information' ? 'grid-2' : 'stack-3'}>
+                  {fields.filter((item) => item.section === group).map((item) => item.multiline
+                    ? <div key={item.key} style={group === 'Payment information' ? { gridColumn: '1 / -1' } : undefined}><Textarea id={`invoice-${item.key}`} label={item.label} value={form[item.key]} disabled={readonly} onChange={(e) => change(item.key, e.target.value)} /></div>
+                    : <Input key={item.key} id={`invoice-${item.key}`} label={item.label} type={item.type ?? 'text'} value={form[item.key]} disabled={readonly} onChange={(e) => change(item.key, e.target.value)} />)}
+                </div>
+              </section>
+            );
+          })}
         </div>
       </section>
 

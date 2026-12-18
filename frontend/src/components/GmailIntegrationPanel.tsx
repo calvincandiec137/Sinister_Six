@@ -248,10 +248,12 @@ export const GmailIntegrationPanel: React.FC<{ showMessages?: boolean }> = ({ sh
                 </span>
                 <span className="subtle">{message.snippet}</span>
               </summary>
-              <div className="divider" />
-              <pre style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', font: 'inherit', margin: 0 }}>{message.body_text || message.snippet}</pre>
-              <GmailReplyAction message={message} onSent={() => { void refresh(); }} />
-              {message.gmail_url && <p><a href={message.gmail_url} target="_blank" rel="noreferrer">Open in Gmail</a></p>}
+              <div className="stack-3" style={{ marginTop: 12 }}>
+                <div className="divider" />
+                <pre style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', font: 'inherit', margin: 0 }}>{message.body_text || message.snippet}</pre>
+                <GmailReplyAction message={message} onSent={() => { void refresh(); }} />
+                {message.gmail_url && <p><a href={message.gmail_url} target="_blank" rel="noreferrer">Open in Gmail</a></p>}
+              </div>
             </details>
           ))}
         </section>

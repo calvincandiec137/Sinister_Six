@@ -174,7 +174,7 @@ export const ProjectScreen: React.FC = () => {
               <BriefMap items={canon.map((d) => ({ id: d.decision_id, label: d.label, status: d.status }))} size="md" label="12 decisions" />
               <div className="stack-1">
                 <span className="clarity-figure">{cp.confirmed}<span className="muted" style={{ fontSize: 18 }}> / {cp.applicable}</span></span>
-                <span className="subtle">{cp.notApplicable ? ` · ${cp.notApplicable} N/A` : ''}</span>
+                <span className="subtle">applicable decisions confirmed{cp.notApplicable ? ` · ${cp.notApplicable} N/A` : ''}</span>
               </div>
             </div>
             <div className="stack-2" style={{ minWidth: 0 }} aria-live="polite">
