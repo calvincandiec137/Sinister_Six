@@ -7,6 +7,39 @@ import { Button } from './Button';
 import { Card } from './Card';
 import { Textarea } from './Field';
 import type { GmailSendResult } from '../types/api';
+import { Modal } from './Modal';
+import { copyText } from '../lib/text';
+
+const JUDGE_DEMO_EMAIL = 'demohacks18@gmail.com';
+const JUDGE_DEMO_PASSWORD = 'santacruz1234';
+
+export const GmailDemoAccountButton: React.FC = () => {
+  const [open, setOpen] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const copyCredentials = async () => {
+    const ok = await copyText(`Email: ${JUDGE_DEMO_EMAIL}\nPassword: ${JUDGE_DEMO_PASSWORD}`);
+    setCopied(ok);
+  };
+
+  return <>
+    <Button size="sm" onClick={() => { setOpen(true); setCopied(false); }}>Judge demo account</Button>
+    <Modal open={open} title="Gmail demo account" onClose={() => setOpen(false)} footer={
+      <>
+        <Button variant="primary" onClick={() => void copyCredentials()}>{copied ? 'Copied' : 'Copy credentials'}</Button>
+        <Button onClick={() => setOpen(false)}>Close</Button>
+      </>
+    }>
+      <div className="stack-3">
+        <p className="subtle">Use this Google account when the Gmail sign-in page opens for the judge demo.</p>
+        <div className="inspector-card stack-2">
+          <div><span className="section-label">Email</span><p className="strong mono">{JUDGE_DEMO_EMAIL}</p></div>
+          <div><span className="section-label">Password</span><p className="strong mono">{JUDGE_DEMO_PASSWORD}</p></div>
+        </div>
+        <Banner tone="warning">Anyone who can access this app can view these credentials. Keep this account limited to demo data and rotate its password after judging.</Banner>
+      </div>
+    </Modal>
+  </>;
+};
 
 export const GmailReplyAction: React.FC<{ message: GmailMessage; onSent: () => void }> = ({ message, onSent }) => {
   const [open, setOpen] = useState(false);
@@ -187,6 +220,7 @@ export const GmailIntegrationPanel: React.FC<{ showMessages?: boolean }> = ({ sh
             {busy === 'connect' ? 'Opening Google…' : 'Connect Gmail'}
           </Button>
         )}
+        <GmailDemoAccountButton />
         {status?.last_sync_at && <span className="subtle">Last sync {new Date(status.last_sync_at).toLocaleString()}</span>}
       </div>
       {showMessages && status?.connected && !status.push_notifications_enabled && (

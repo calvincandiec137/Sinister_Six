@@ -13,7 +13,7 @@ import { Button } from './Button';
 import { ErrorBanner } from './ErrorBanner';
 import { Input, Select, Textarea } from './Field';
 import { ArrowRightIcon, LockIcon, SendIcon } from './Icons';
-import { GmailReplyAction } from './GmailIntegrationPanel';
+import { GmailDemoAccountButton, GmailReplyAction } from './GmailIntegrationPanel';
 
 const SAMPLES = [
   { label: 'Salon (WhatsApp)', text: SALON_RAW, client: 'Priya', business: 'salon', channel: 'whatsapp' as ChannelId, subject: '' },
@@ -219,10 +219,13 @@ export const AnalyseForm: React.FC<{
                   {gmailBusy ? 'Syncing…' : 'Sync Gmail'}
                 </Button>
               ) : gmailStatus?.configured ? (
-                <Button size="sm" variant="primary" disabled={gmailLoading} onClick={async () => {
-                  try { window.location.assign((await api.gmailConnect()).authorization_url); }
-                  catch (err) { setGmailError(err instanceof Error ? err.message : 'Could not connect Gmail.'); }
-                }}>Connect Gmail</Button>
+                <>
+                  <Button size="sm" variant="primary" disabled={gmailLoading} onClick={async () => {
+                    try { window.location.assign((await api.gmailConnect()).authorization_url); }
+                    catch (err) { setGmailError(err instanceof Error ? err.message : 'Could not connect Gmail.'); }
+                  }}>Connect Gmail</Button>
+                  <GmailDemoAccountButton />
+                </>
               ) : null}
             </div>
           </div>
