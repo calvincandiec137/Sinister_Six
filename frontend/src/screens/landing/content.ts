@@ -1,4 +1,4 @@
-// Landing-page copy: concise, glanceable flow of events, architecture, and Round 3 roadmap.
+// Landing-page copy: concise flow of events, architecture, and unique wow factors.
 
 export interface FlowStep {
   title: string;
@@ -43,23 +43,48 @@ export const ARCH = [
   { layer: 'Data & AI', title: 'Storage · Groq', items: ['SQLAlchemy 2 · Alembic', 'SQLite locally, Postgres in prod', 'Groq openai/gpt-oss-120b'] },
 ];
 
-export const ROUND3 = [
+export interface WowFeature {
+  title: string;
+  others: string;
+  ours: string;
+  impact: string;
+}
+
+export const WOW_FEATURES: WowFeature[] = [
   {
-    title: 'Live inbox connections',
-    today: 'Gmail connection, inbox sync and reviewed replies are being implemented. WhatsApp is still simulated.',
-    next: 'Add reliable push reconciliation, live site-wide alerts and WhatsApp Business messaging.',
-    impact: 'Gmail replies require reviewing the exact destination and clicking Send.',
+    title: 'Catches scope creep early',
+    others: 'Treat follow-up chats like ordinary notes until work is already done for free.',
+    ours: 'Checks every later message against your locked brief and “Not included” list, flagging new asks instantly.',
+    impact: 'Stop free extra work before it starts.',
   },
   {
-    title: 'Quote & proposal builder',
-    today: 'A ready brief stops at “Ready to quote”; pricing happens elsewhere.',
-    next: 'Export confirmed decisions and exclusions into a priced PDF tied to brief version.',
-    impact: 'Quote and scope share the exact same evidence trail.',
+    title: 'Brief to Proposal & Invoice',
+    others: 'Stop at a messy summary—leaving pricing and billing in separate spreadsheets.',
+    ours: 'Turns confirmed scope into task-level hour estimates, a PDF proposal, and a snapshot-locked PDF invoice.',
+    impact: 'One verified trail from first message to final bill.',
   },
   {
-    title: 'Multilingual & trade templates',
-    today: 'Rules fallback is English-only with a starter checklist set.',
-    next: 'Support Hindi, Marathi & Hinglish with owner-reviewed checklists per trade.',
-    impact: 'Matches how clients write and asks trade-accurate questions.',
+    title: 'Live Gmail + Rules backup',
+    others: 'Force manual copy-paste or break completely if the AI API goes down.',
+    ours: 'Syncs client threads straight from Gmail and falls back to offline deterministic rules when AI is unavailable.',
+    impact: 'Works reliably every day, with or without an AI key.',
+  },
+  {
+    title: 'No AI guessing',
+    others: 'Guess what the client meant and fill gaps silently.',
+    ours: 'A detail is only Confirmed if the client’s exact words appear in the chat. Vague words like “modern” stay Unclear.',
+    impact: 'Zero hallucinated scope before you quote.',
+  },
+  {
+    title: 'Privacy Shield built in',
+    others: 'Send client names, emails, and phone numbers straight to third-party AI.',
+    ours: 'Automatically hides personal details on your server before the AI sees a single word.',
+    impact: 'Client data stays safe while AI still reads the context.',
+  },
+  {
+    title: 'Zero auto-send & safety rules',
+    others: 'Draft and send messages freely—risking accidental price or deadline promises.',
+    ours: 'Policy guardrails block price/commitment slips, and nothing ever sends without your final click.',
+    impact: 'AI writes the draft; you keep 100% control.',
   },
 ];

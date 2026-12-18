@@ -6,7 +6,7 @@ import { useHealth } from '../../api/useHealth';
 import { AnalyseForm } from '../../components/AnalyseForm';
 import { ArrowRightIcon, MoonIcon, SunIcon } from '../../components/Icons';
 import { IntroOverlay, introAlreadySeen } from './IntroOverlay';
-import { ARCH, FLOW, ROUND3 } from './content';
+import { ARCH, FLOW, WOW_FEATURES } from './content';
 
 function prefersReducedMotion(): boolean {
   return typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -84,7 +84,7 @@ export const LandingPage: React.FC = () => {
           <nav className="lp-links" aria-label="Page sections">
             <a href="#flow">How it works</a>
             <a href="#architecture">Architecture</a>
-            <a href="#round-3">Round 3</a>
+            <a href="#why-unique">Why BriefReady</a>
           </nav>
           <div className="lp-actions">
             <button type="button" className="icon-btn" onClick={() => setTheme(isDark ? 'light' : 'dark')}
@@ -200,22 +200,22 @@ export const LandingPage: React.FC = () => {
           </div>
         </section>
 
-        {/* ------------------------------------------------------------ round 3 */}
-        <section className="lp-section lp-section-alt" id="round-3" aria-labelledby="r3-h">
+        {/* ------------------------------------------------------------ what makes it unique */}
+        <section className="lp-section lp-section-alt" id="why-unique" aria-labelledby="r3-h">
           <div className="lp-section-inner">
             <header className="section-head" data-reveal>
-              <span className="eyebrow">02 · Next</span>
-              <h2 id="r3-h" className="section-title">Three improvements for Round 3</h2>
-              <p className="section-lede">What we will build next, and why it matters to a freelancer’s week.</p>
+              <span className="eyebrow">02 · The Wow Factor</span>
+              <h2 id="r3-h" className="section-title">Why BriefReady is different</h2>
+              <p className="section-lede">Simple guardrails that protect your time, your pricing, and your client’s privacy.</p>
             </header>
             <div className="r3-grid">
-              {ROUND3.map((r, i) => (
-                <article key={r.title} className="r3-card" data-reveal style={{ '--i': i } as React.CSSProperties}>
+              {WOW_FEATURES.map((f, i) => (
+                <article key={f.title} className="r3-card" data-reveal style={{ '--i': i } as React.CSSProperties}>
                   <span className="r3-n">{String(i + 1).padStart(2, '0')}</span>
-                  <h3>{r.title}</h3>
-                  <p className="r3-problem"><span className="label-mono">Today</span>{r.today}</p>
-                  <p><span className="label-mono">Round 3</span>{r.next}</p>
-                  <p className="r3-impact">{r.impact}</p>
+                  <h3>{f.title}</h3>
+                  <p className="r3-problem"><span className="label-mono">Typical AI tools</span>{f.others}</p>
+                  <p><span className="label-mono">BriefReady</span>{f.ours}</p>
+                  <p className="r3-impact">{f.impact}</p>
                 </article>
               ))}
             </div>
@@ -248,7 +248,7 @@ export const LandingPage: React.FC = () => {
               <span className="label-mono">Product</span>
               <Link to="/new">Open app</Link>
               <a href="#flow">How it works</a>
-              <a href="#round-3">Round 3</a>
+              <a href="#why-unique">Why BriefReady</a>
             </div>
             <div className="stack-2">
               <span className="label-mono">Trust</span>
