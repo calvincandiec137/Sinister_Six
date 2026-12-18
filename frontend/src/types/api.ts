@@ -255,8 +255,17 @@ export interface ProposalSuggestion {
   tasks: string[];
 }
 
-export interface ProposalFeature extends ProposalSuggestion {
+export interface ProposalFeature {
+  key: string | null;
+  name: string;
+  quantity: number | null;
+  complexity: 'low' | 'medium' | 'high';
+  source: ProposalSource | null;
   custom_hours?: string | null;
+  supporting?: boolean;
+  repeatable?: boolean;
+  unit?: string;
+  tasks?: string[];
 }
 
 export interface ProposalTask {

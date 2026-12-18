@@ -341,7 +341,7 @@ def test_pdf_long_table_spans_pages(client):
     assert len(reader.pages) >= 3
     text = "\n".join(page.extract_text() for page in reader.pages)
     assert "Extra task number 69" in text and engine.fmt_inr(Decimal(state(client, pid)["proposal"]["total"])) in text
-    assert sum(page.extract_text().count("Source") for page in reader.pages) >= 2  # header row repeats
+    assert sum(page.extract_text().count("Work") for page in reader.pages) >= 2  # header row repeats
 
 
 def test_pdf_requires_a_rate(client):
