@@ -10,10 +10,12 @@ is stored on Project.project_type and its items are materialised as Decision row
 """
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
+from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy import JSON, Boolean, Date, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy.types import TypeDecorator
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .db import Base
@@ -390,3 +392,90 @@ class PolicyAgentLog(Base):
     followups_sent: Mapped[int] = mapped_column(Integer, default=0)
     details: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+# ------------------------------------------------------------------ proposal builder
+
+class DecimalString(TypeDecorator):
+    """Exact Decimal stored as text (SQLite has no native decimal; floats would drift)."""
+    impl = String(32)
+    cache_ok = True
+
+    def process_bind_param(self, value, dialect):
+        return None if value is None else str(Decimal(value))
+
+    def process_result_value(self, value, dialect):
+        return None if value is None else Decimal(value)
+
+
+class BriefApproval(Base):
+    """A human approval of the brief at one exact state (version + fingerprint). Proposals can only be
+    generated while the latest approval's fingerprint matches the current brief."""
+    __tablename__ = "brief_approvals"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
+    brief_version: Mapped[int] = mapped_column(Integer)
+    fingerprint: Mapped[str] = mapped_column(String(64))
+    snapshot: Mapped[dict[str, Any]] = mapped_column(JSON)
+    approved_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    approved_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class Proposal(Base):
+    """One proposal per project. Totals are never stored: they are recomputed from tasks."""
+    __tablename__ = "proposals"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), unique=True, index=True)
+    hourly_rate: Mapped[Decimal | None] = mapped_column(DecimalString())
+    hours_per_day: Mapped[Decimal] = mapped_column(DecimalString(), default=Decimal("6"))
+    workdays: Mapped[list[Any]] = mapped_column(JSON, default=lambda: [0, 1, 2, 3, 4])
+    start_date: Mapped[date | None] = mapped_column(Date)
+    deadline_date: Mapped[date | None] = mapped_column(Date)
+    # {"fingerprint", "brief_version", "confirmed_at", "items": [...]} or {} before confirmation
+    confirmed_features: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
+    components: Mapped[list[Any]] = mapped_column(JSON, default=list)  # display order, incl. empty/custom ones
+    component_renames: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)  # default name -> user name
+    custom_components: Mapped[list[Any]] = mapped_column(JSON, default=list)  # user-created (kept when empty)
+    suppressed_keys: Mapped[list[Any]] = mapped_column(JSON, default=list)  # rule tasks the user deleted
+    brief_version: Mapped[int | None] = mapped_column(Integer)
+    fingerprint: Mapped[str | None] = mapped_column(String(64))
+    snapshot: Mapped[dict[str, Any] | None] = mapped_column(JSON)
+    revision: Mapped[int] = mapped_column(Integer, default=0)
+    generated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+    tasks: Mapped[list["ProposalTask"]] = relationship(back_populates="proposal", cascade="all, delete-orphan",
+                                                       order_by="ProposalTask.position")
+
+
+class ProposalTask(Base):
+    __tablename__ = "proposal_tasks"
+    __table_args__ = (UniqueConstraint("proposal_id", "key", name="uq_proposal_task_key"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    proposal_id: Mapped[int] = mapped_column(ForeignKey("proposals.id", ondelete="CASCADE"), index=True)
+    key: Mapped[str] = mapped_column(String(300))  # rule key (booking.validation) or manual:<component>:<name>
+    name: Mapped[str] = mapped_column(String(200))
+    component: Mapped[str] = mapped_column(String(120))
+    position: Mapped[int] = mapped_column(Integer, default=0)
+    source_kind: Mapped[str] = mapped_column(String(20))  # requirement | supporting | manual
+    source_decision_id: Mapped[str | None] = mapped_column(String(60))
+    source_label: Mapped[str | None] = mapped_column(String(200))
+    source_quote: Mapped[str | None] = mapped_column(Text)
+    base_hours: Mapped[Decimal] = mapped_column(DecimalString())
+    complexity: Mapped[str] = mapped_column(String(10), default="low")
+    quantity: Mapped[int] = mapped_column(Integer, default=1)
+    hours: Mapped[Decimal] = mapped_column(DecimalString())
+    is_manually_edited: Mapped[bool] = mapped_column(Boolean, default=False)
+    proposal: Mapped[Proposal] = relationship(back_populates="tasks")
+
+
+class Invoice(Base):
+    """One saved invoice per project, with the proposal amount captured as an immutable snapshot."""
+    __tablename__ = "invoices"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), unique=True, index=True)
+    proposal_id: Mapped[int] = mapped_column(ForeignKey("proposals.id", ondelete="RESTRICT"), index=True)
+    invoice_number: Mapped[str] = mapped_column(String(100), unique=True)
+    amount: Mapped[Decimal] = mapped_column(DecimalString())
+    proposal_revision: Mapped[int] = mapped_column(Integer)
+    currency: Mapped[str] = mapped_column(String(3), default="INR")
+    details: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)

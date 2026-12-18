@@ -1,9 +1,9 @@
 import { createContext, useContext } from 'react';
 import type { Workspace } from '../../types/api';
 
-export type TabId = 'review' | 'ask' | 'replies' | 'scope' | 'brief' | 'history';
+export type TabId = 'review' | 'ask' | 'replies' | 'scope' | 'brief' | 'proposal' | 'invoice' | 'history';
 
-export const TAB_IDS: TabId[] = ['review', 'ask', 'replies', 'scope', 'brief', 'history'];
+export const TAB_IDS: TabId[] = ['review', 'ask', 'replies', 'scope', 'brief', 'proposal', 'invoice', 'history'];
 
 /** Old tab ids (before consolidation) keep working in URLs and in goTab() calls. */
 export const TAB_ALIASES: Record<string, TabId> = {
