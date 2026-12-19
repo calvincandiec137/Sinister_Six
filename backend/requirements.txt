@@ -1,7 +1,7 @@
 # Runtime. On machines that block native extensions (e.g. Windows Application Control),
 # install SQLAlchemy without C extensions:
 #   DISABLE_SQLALCHEMY_CEXT=1 pip install --no-binary sqlalchemy -r requirements.txt
-fastapi>=0.115
+fastapi==0.117.1
 uvicorn>=0.30
 SQLAlchemy>=2.0
 alembic>=1.13
