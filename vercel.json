@@ -14,10 +14,7 @@
     { "source": "/assets/(.*)", "destination": { "service": "frontend" } },
     {
       "source": "/(.*)",
-      "destination": { "service": "frontend" },
-      "transforms": [
-        { "type": "request.path", "op": "set", "args": "/index.html" }
-      ]
+      "destination": { "service": "frontend", "path": "/index.html" }
     }
   ]
 }
