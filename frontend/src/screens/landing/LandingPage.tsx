@@ -5,6 +5,8 @@ import { useAccount } from '../../store/account';
 import { useHealth } from '../../api/useHealth';
 import { AnalyseForm } from '../../components/AnalyseForm';
 import { ArrowRightIcon, MoonIcon, SunIcon } from '../../components/Icons';
+import { LangSwitcher } from '../../components/LangSwitcher';
+import { getDict } from '../../i18n/translations';
 import { IntroOverlay, introAlreadySeen } from './IntroOverlay';
 import { ARCH, FLOW, WOW_FEATURES } from './content';
 
@@ -41,8 +43,9 @@ const Mark: React.FC<{ kind: 'confirmed' | 'unclear' | 'missing' }> = ({ kind })
 );
 
 export const LandingPage: React.FC = () => {
-  const { theme, setTheme } = useDemo();
-  const { locked, kind, promptSignIn } = useAccount();
+  const { theme, setTheme, lang } = useDemo();
+  const dict = getDict(lang);
+  const { locked, promptSignIn } = useAccount();
   const { health, error: healthError } = useHealth();
   const navigate = useNavigate();
   const rootRef = useRef<HTMLDivElement>(null);
@@ -82,19 +85,20 @@ export const LandingPage: React.FC = () => {
             BriefReady
           </Link>
           <nav className="lp-links" aria-label="Page sections">
-            <a href="#flow">How it works</a>
-            <a href="#architecture">Architecture</a>
-            <a href="#why-unique">Why BriefReady</a>
+            <a href="#flow">{dict.howItWorks}</a>
+            <a href="#architecture">{dict.architecture}</a>
+            <a href="#why-unique">{dict.highlights}</a>
           </nav>
           <div className="lp-actions">
+            <LangSwitcher />
             <button type="button" className="icon-btn" onClick={() => setTheme(isDark ? 'light' : 'dark')}
               aria-label={isDark ? 'Switch to light theme' : 'Switch to dark theme'}>
               {isDark ? <SunIcon /> : <MoonIcon />}
             </button>
             {locked
-              ? <button type="button" className="lp-btn lp-btn-ghost" onClick={() => promptSignIn()}>Sign in</button>
-              : <Link className="lp-btn lp-btn-ghost" to="/dashboard">{kind === 'guest' ? 'Guest dashboard' : 'Dashboard'}</Link>}
-            <Link className="lp-btn lp-btn-primary" to="/new">Open app</Link>
+              ? <button type="button" className="lp-btn lp-btn-ghost" onClick={() => promptSignIn()}>{dict.signIn}</button>
+              : <Link className="lp-btn lp-btn-ghost" to="/dashboard">{dict.navDashboard}</Link>}
+            <Link className="lp-btn lp-btn-primary" to="/new">{dict.openApp}</Link>
           </div>
         </div>
       </header>
@@ -108,21 +112,20 @@ export const LandingPage: React.FC = () => {
           </div>
 
           <div className="lp-hero-inner">
-            <span className="eyebrow hero-anim" style={k(0)}>For freelancers and small studios</span>
-            <h1 id="hero-h" className="hero-title hero-anim" style={k(1)}>Never guess a client’s brief.</h1>
+            <span className="eyebrow hero-anim" style={k(0)}>{dict.heroPill}</span>
+            <h1 id="hero-h" className="hero-title hero-anim" style={k(1)}>{dict.heroTitle1} {dict.heroTitle2}</h1>
             <p className="hero-lede hero-anim" style={k(2)}>
-              Paste the message. BriefReady shows what the client actually said, what’s still unclear, and the exact
-              questions to send before you quote.
+              {dict.heroLede}
             </p>
 
             <div className="hero-quotes hero-anim" style={k(3)}>
               <figure className="quote-card quote-before">
-                <blockquote>“Can you build a <mark className="q-unclear">modern</mark> website for my salon? I need it <mark className="q-unclear">quickly</mark>.”</blockquote>
+                <blockquote>{dict.quoteBeforePrefix}<mark className="q-unclear">{dict.quoteModern}</mark>{dict.quoteBeforeMid}<mark className="q-unclear">{dict.quoteQuickly}</mark>.”</blockquote>
                 <figcaption><Mark kind="unclear" /><span>What the client sent</span></figcaption>
               </figure>
               <span className="quote-arrow" aria-hidden="true"><ArrowRightIcon size={20} /></span>
               <figure className="quote-card quote-after">
-                <blockquote>“Five pages, online booking, live by 1 March. Here’s my quote.”</blockquote>
+                <blockquote>{dict.quoteAfter}</blockquote>
                 <figcaption><Mark kind="confirmed" /><span>What you quote from</span></figcaption>
               </figure>
             </div>
@@ -147,10 +150,10 @@ export const LandingPage: React.FC = () => {
         <section className="lp-section" id="flow" aria-labelledby="flow-h">
           <div className="lp-section-inner">
             <header className="section-head" data-reveal>
-              <span className="eyebrow">01 · Workflow</span>
-              <h2 id="flow-h" className="section-title">How BriefReady works</h2>
+              <span className="eyebrow">{dict.flowTag}</span>
+              <h2 id="flow-h" className="section-title">{dict.flowTitle}</h2>
               <p className="section-lede">
-                AI extracts, deterministic code verifies, and you approve every step. Nothing is ever sent automatically.
+                {dict.flowLead}
               </p>
             </header>
 
@@ -167,8 +170,8 @@ export const LandingPage: React.FC = () => {
                       <span className="flow-n">{String(i + 1).padStart(2, '0')}</span>
                       <span className="flow-tag">{s.tag}</span>
                     </div>
-                    <h3>{s.title}</h3>
-                    <p>{s.body}</p>
+                    <h3>{dict.flowSteps[i]?.title ?? s.title}</h3>
+                    <p>{dict.flowSteps[i]?.line ?? s.body}</p>
                   </div>
                 </React.Fragment>
               ))}
@@ -176,8 +179,9 @@ export const LandingPage: React.FC = () => {
 
             <div className="arch" id="architecture" aria-labelledby="arch-h">
               <header className="section-head" data-reveal>
-                <span className="eyebrow">Architecture</span>
-                <h2 id="arch-h" className="section-title">What runs where</h2>
+                <span className="eyebrow">{dict.archTag}</span>
+                <h2 id="arch-h" className="section-title">{dict.archTitle}</h2>
+                <p className="section-lede">{dict.archLead}</p>
               </header>
               <div className="arch-diagram" data-reveal>
                 {ARCH.map((col, ci) => (
@@ -204,18 +208,18 @@ export const LandingPage: React.FC = () => {
         <section className="lp-section lp-section-alt" id="why-unique" aria-labelledby="r3-h">
           <div className="lp-section-inner">
             <header className="section-head" data-reveal>
-              <span className="eyebrow">02 · The Wow Factor</span>
-              <h2 id="r3-h" className="section-title">Why BriefReady is different</h2>
-              <p className="section-lede">Simple guardrails that protect your time, your pricing, and your client’s privacy.</p>
+              <span className="eyebrow">{dict.wowTag}</span>
+              <h2 id="r3-h" className="section-title">{dict.wowTitle}</h2>
+              <p className="section-lede">{dict.wowLead}</p>
             </header>
             <div className="r3-grid">
               {WOW_FEATURES.map((f, i) => (
                 <article key={f.title} className="r3-card" data-reveal style={{ '--i': i } as React.CSSProperties}>
                   <span className="r3-n">{String(i + 1).padStart(2, '0')}</span>
-                  <h3>{f.title}</h3>
+                  <h3>{dict.wowCards[i]?.title ?? f.title}</h3>
                   <p className="r3-problem"><span className="label-mono">Typical AI tools</span>{f.others}</p>
-                  <p><span className="label-mono">BriefReady</span>{f.ours}</p>
-                  <p className="r3-impact">{f.impact}</p>
+                  <p><span className="label-mono">BriefReady</span>{dict.wowCards[i]?.line ?? f.ours}</p>
+                  <p className="r3-impact">{dict.wowCards[i]?.tag ?? f.impact}</p>
                 </article>
               ))}
             </div>
@@ -224,7 +228,8 @@ export const LandingPage: React.FC = () => {
 
         {/* ------------------------------------------------------------ closing call to action */}
         <section className="lp-cta" aria-labelledby="cta-h" data-reveal>
-          <h2 id="cta-h" className="section-title">Quote from facts, not guesses.</h2>
+          <h2 id="cta-h" className="section-title">{dict.ctaTitle}</h2>
+          <p className="section-lede" style={{ margin: '0 auto var(--sp-4)' }}>{dict.ctaLede}</p>
           <div className="row" style={{ justifyContent: 'center' }}>
             <button type="button" className="lp-btn lp-btn-primary lp-btn-lg" onClick={() => {
               document.getElementById('hero-h')?.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth' });

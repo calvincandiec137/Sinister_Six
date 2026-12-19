@@ -12,6 +12,8 @@ import {
   SunIcon, UsersIcon,
 } from './Icons';
 import { ToastRegion } from './Toast';
+import { LangSwitcher } from './LangSwitcher';
+import { getDict } from '../i18n/translations';
 import { api } from '../api/client';
 
 interface NavItem {
@@ -36,7 +38,8 @@ function readCollapsed(): boolean {
 }
 
 export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { state, dispatch, storageBlocked, theme, setTheme, toasts, showToast } = useDemo();
+  const { state, dispatch, storageBlocked, theme, setTheme, lang, toasts, showToast } = useDemo();
+  const dict = getDict(lang);
   const [resetOpen, setResetOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [collapsed, setCollapsed] = useState<boolean>(readCollapsed);
@@ -105,18 +108,18 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
   };
 
   const workspace: NavItem[] = [
-    { to: '/new', label: 'New brief', icon: <HomeIcon />, match: (p) => p === '/new' },
-    { to: '/dashboard', label: 'Dashboard', icon: <GridIcon />, match: (p) => p.startsWith('/dashboard'), gated: true },
+    { to: '/new', label: dict.navNewBrief, icon: <HomeIcon />, match: (p) => p === '/new' },
+    { to: '/dashboard', label: dict.navDashboard, icon: <GridIcon />, match: (p) => p.startsWith('/dashboard'), gated: true },
     ...(state.lastProjectId
-      ? [{ to: projectPath, label: 'Current project', icon: <FolderIcon />, match: (p: string) => p.startsWith('/projects') }]
+      ? [{ to: projectPath, label: dict.navProject, icon: <FolderIcon />, match: (p: string) => p.startsWith('/projects') }]
       : []),
-    { to: '/inbox', label: 'Inbox', icon: <InboxIcon />, match: (p) => p.startsWith('/inbox'), demo: true, gated: true,
+    { to: '/inbox', label: dict.navInbox, icon: <InboxIcon />, match: (p) => p.startsWith('/inbox'), demo: true, gated: true,
       badge: unreadCount > 0 ? String(unreadCount) : undefined },
-    { to: '/clients', label: 'Clients', icon: <UsersIcon />, match: (p) => p.startsWith('/clients'), demo: true, gated: true },
+    { to: '/clients', label: dict.navClients, icon: <UsersIcon />, match: (p) => p.startsWith('/clients'), demo: true, gated: true },
   ];
   const settings: NavItem[] = [
-    { to: '/policy', label: 'Policy & guardrails', icon: <ShieldIcon />, match: (p) => p.startsWith('/policy'), gated: true },
-    { to: '/security', label: 'Connections & security', icon: <PlugIcon />, match: (p) => p.startsWith('/security'), gated: true },
+    { to: '/policy', label: dict.navPolicy, icon: <ShieldIcon />, match: (p) => p.startsWith('/policy'), gated: true },
+    { to: '/security', label: dict.navSecurity, icon: <PlugIcon />, match: (p) => p.startsWith('/security'), gated: true },
   ];
 
   const renderLink = (item: NavItem) => {
@@ -163,12 +166,12 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
           </div>
 
           <div className="sidebar-scroll">
-            <nav aria-label="Workspace">
-              <div className="nav-section-label">Workspace</div>
+            <nav aria-label={dict.workspace}>
+              <div className="nav-section-label">{dict.workspace}</div>
               <div className="app-nav">{workspace.map(renderLink)}</div>
             </nav>
-            <nav aria-label="Settings">
-              <div className="nav-section-label">Settings</div>
+            <nav aria-label={dict.settings}>
+              <div className="nav-section-label">{dict.settings}</div>
               <div className="app-nav">{settings.map(renderLink)}</div>
             </nav>
           </div>
@@ -177,22 +180,23 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
             <div className={`account-chip ${collapsed ? 'is-compact' : ''}`}>
               <span className="account-avatar" aria-hidden="true"><UserIcon size={13} /></span>
               <span className="nav-text stack-0">
-                <strong>{kind === 'guest' ? 'Guest ID' : kind === 'user' ? 'Signed in' : 'Guest access'}</strong>
-                <span className="subtle">{locked ? 'Sign in for full access' : 'Unlocked'}</span>
+                <strong>{kind === 'guest' ? dict.guestId : kind === 'user' ? dict.signIn : dict.notSignedIn}</strong>
+                <span className="subtle">{locked ? dict.guestAccessHint : dict.unlockedHint}</span>
               </span>
               {locked
-                ? <button type="button" className="account-action" onClick={() => promptSignIn()}>Sign in</button>
-                : <button type="button" className="account-action" onClick={signOut}>Sign out</button>}
+                ? <button type="button" className="account-action" onClick={() => promptSignIn()}>{dict.signIn}</button>
+                : <button type="button" className="account-action" onClick={signOut}>{dict.signOut}</button>}
             </div>
+            {!collapsed && <LangSwitcher />}
             <div className="sidebar-actions">
               <Button size="sm" variant="ghost" onClick={toggleTheme} aria-label={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
-                title={isDark ? 'Light theme' : 'Dark theme'}>
+                title={isDark ? dict.light : dict.dark}>
                 {isDark ? <SunIcon /> : <MoonIcon />}
-                <span className="nav-text">{isDark ? 'Light' : 'Dark'}</span>
+                <span className="nav-text">{isDark ? dict.light : dict.dark}</span>
               </Button>
-              <Button size="sm" variant="ghost" onClick={() => setResetOpen(true)} aria-label="Reset demo data" title="Reset demo data">
+              <Button size="sm" variant="ghost" onClick={() => setResetOpen(true)} aria-label={dict.resetDemo} title={dict.resetDemo}>
                 <ResetIcon />
-                <span className="nav-text">Reset</span>
+                <span className="nav-text">{dict.resetDemo}</span>
               </Button>
             </div>
           </div>
@@ -242,9 +246,10 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
             : <Button onClick={() => { setMoreOpen(false); signOut(); }}>Sign out</Button>}
           <Button onClick={toggleTheme}>
             {isDark ? <SunIcon /> : <MoonIcon />}
-            <span>{isDark ? 'Light theme' : 'Dark theme'}</span>
+            <span>{isDark ? dict.light : dict.dark}</span>
           </Button>
-          <Button onClick={() => setResetOpen(true)}>Reset demo</Button>
+          <LangSwitcher />
+          <Button onClick={() => setResetOpen(true)}>{dict.resetDemo}</Button>
         </div>
       </Modal>
 

@@ -12,6 +12,7 @@ import { Input } from '../../components/Field';
 import { LoadingBlock } from '../../components/Layout';
 import { ConfirmModal } from '../../components/Modal';
 import { formatHours, formatINR } from './proposalFormat';
+import { demoKindForProject } from '../../mock/fixtures';
 
 const updateFeature = (items: ProposalFeature[], key: string | null, patch: Partial<ProposalFeature>) =>
   items.map((item) => item.key === key ? { ...item, ...patch } : item);
@@ -211,9 +212,11 @@ export const ProposalTab: React.FC = () => {
   const load = async () => {
     try {
       const next = await api.proposal(pid);
+      const reqRaw = ws.messages.find((m) => m.kind === 'request')?.raw_text;
+      const isDemo = !!demoKindForProject(reqRaw, ws.client.business);
       setState(next);
       setFeatures(mergeFeatureState(next, features));
-      setRate(next.settings.hourly_rate ?? '');
+      setRate(next.settings.hourly_rate ?? (isDemo ? '1500' : ''));
       setHoursPerDay(next.settings.hours_per_day);
       setDeadline(next.settings.deadline_date ?? next.deadline_suggestion.date ?? '');
       setLoadError(null);

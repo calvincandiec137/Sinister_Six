@@ -1,9 +1,16 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { api, ApiError } from '../../api/client';
 import { useAction } from '../../api/useAsync';
 import type { Proposal } from '../../types/api';
 import { useDemo } from '../../store/demoStore';
-import { SALON_RAW, SALON_REPLY_RAW } from '../../mock/fixtures';
+import {
+  BAKERY_REPLY_RAW,
+  demoKindForProject,
+  GYM_REPLY_RAW,
+  SALON_RAW,
+  SALON_REPLY_RAW,
+} from '../../mock/fixtures';
+import { getDict } from '../../i18n/translations';
 import { formatTime, highlight } from '../../lib/text';
 import { Badge, SeverityBadge } from '../../components/Badge';
 import { SlotGlyph, statusText } from '../../components/BriefMap';
@@ -15,13 +22,29 @@ import { useProject } from './context';
 
 export const RepliesTab: React.FC = () => {
   const { ws, update, goTab, label } = useProject();
-  const { showToast } = useDemo();
+  const { showToast, lang } = useDemo();
+  const dict = getDict(lang);
   const { busy, error, setError, run } = useAction();
   const [text, setText] = useState('');
   const [unanswered, setUnanswered] = useState<string[] | null>(null);
   const pid = ws.project.id;
   const replies = ws.messages.filter((m) => m.kind === 'reply').reverse();
-  const isSalon = ws.messages.find((m) => m.kind === 'request')?.raw_text === SALON_RAW;
+  const reqRaw = ws.messages.find((m) => m.kind === 'request')?.raw_text;
+  const isSalon = reqRaw === SALON_RAW;
+  const demoKind = demoKindForProject(reqRaw, ws.client.business);
+  const prefilledForPid = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (prefilledForPid.current === pid) return;
+    prefilledForPid.current = pid;
+    if (replies.length === 0 && demoKind) {
+      const sample = demoKind === 'salon' ? SALON_REPLY_RAW : demoKind === 'gym' ? GYM_REPLY_RAW : BAKERY_REPLY_RAW;
+      setText(sample);
+    } else {
+      setText('');
+    }
+  }, [pid, demoKind, replies.length]);
+
   const aiFailed = error instanceof ApiError && error.code === 'AI_UNAVAILABLE';
 
   const analyse = (mode: 'auto' | 'rules_only') => run('clarify', async () => {
@@ -48,7 +71,23 @@ export const RepliesTab: React.FC = () => {
             Numbered answers are matched to the questions in the order they were sent. Nothing changes until you apply it.
             {ws.question_round?.status !== 'sent' && ' (No question round is marked as sent yet; the latest round is used for numbering.)'}
           </p>
-          <Textarea id="reply-text" label="Client reply" value={text} rows={5} onChange={(e) => { setText(e.target.value); setError(null); }} />
+          <Textarea
+          id="reply-text"
+          label="Client reply"
+          value={text}
+          rows={5}
+          hint={demoKind ? dict.prefillReadyHint : dict.enterRunHint}
+          onChange={(e) => {
+            setText(e.target.value);
+            setError(null);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && !e.shiftKey) {
+              e.preventDefault();
+              if (!busy && text.trim()) void analyse('auto');
+            }
+          }}
+        />
           <ErrorBanner error={error} action={aiFailed ? <Button size="sm" onClick={() => analyse('rules_only')}>Use rules-only matching</Button> : undefined} />
           {aiFailed && <p className="muted" style={{ fontSize: 13 }}>Your reply was saved and no decisions changed. Retry, or use rules-only matching.</p>}
           <div className="row">

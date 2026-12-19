@@ -13,6 +13,8 @@ import { EmptyState } from '../components/EmptyState';
 import { ErrorBanner } from '../components/ErrorBanner';
 import { ArrowRightIcon, ChatIcon, MailIcon } from '../components/Icons';
 import { ConfirmModal } from '../components/Modal';
+import { JudgeTip } from '../components/JudgeTip';
+import { getDict } from '../i18n/translations';
 import { PageHeader, ReadinessMeter, Skeleton } from '../components/Layout';
 
 interface NeedsItem {
@@ -62,7 +64,8 @@ function attention(p: DashboardProject): number {
 export const DashboardScreen: React.FC = () => {
   const navigate = useNavigate();
   const { kind } = useAccount();
-  const { dispatch, showToast } = useDemo();
+  const { dispatch, showToast, lang } = useDemo();
+  const dict = getDict(lang);
   const [data, setData] = useState<Dashboard | null>(null);
   const [error, setError] = useState<Error | null>(null);
   const [deleting, setDeleting] = useState<DashboardProject | null>(null);
@@ -113,17 +116,11 @@ export const DashboardScreen: React.FC = () => {
   return (
     <div className="stack-5">
       <PageHeader
-        title="Dashboard"
+        title={dict.dashboardTitle}
         subtitle={t ? summary : 'Loading…'}
-        actions={<Button variant="primary" onClick={() => navigate('/new')}>New brief <ArrowRightIcon /></Button>}
+        actions={<Button variant="primary" onClick={() => navigate('/new')}>{dict.navNewBrief} <ArrowRightIcon /></Button>}
       />
-      <div className="dash-spotlight" role="region" aria-label="Workspace overview">
-        <span className="dash-spotlight-dot" aria-hidden="true" />
-        <p className="dash-spotlight-text">
-          <strong>Manage all your clients in one place</strong>
-          <span className="muted"> — track brief clarity, client replies, approval queues, and scope changes across every active project.</span>
-        </p>
-      </div>
+      <JudgeTip tipKey="tip_dashboard" />
       <ErrorBanner error={error} action={<Button size="sm" onClick={load}>Retry</Button>} />
       {kind === 'guest' && (
         <p className="guest-note" role="note">Guest ID: Priya, Rohan and Neha are sample clients. Their messages were analysed on the server in rules-only mode.</p>

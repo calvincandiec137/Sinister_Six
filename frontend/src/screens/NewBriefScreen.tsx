@@ -3,6 +3,9 @@ import { AnalyseForm } from '../components/AnalyseForm';
 import { PageHeader } from '../components/Layout';
 import { Badge } from '../components/Badge';
 import { LockIcon } from '../components/Icons';
+import { JudgeTip } from '../components/JudgeTip';
+import { useDemo } from '../store/demoStore';
+import { getDict } from '../i18n/translations';
 
 const TWELVE_DECISIONS = [
   'Pages',
@@ -20,13 +23,17 @@ const TWELVE_DECISIONS = [
 ];
 
 /** In-app composer (the sidebar's "New brief") paired with a live pipeline & 12-decision guide. */
-export const NewBriefScreen: React.FC = () => (
+export const NewBriefScreen: React.FC = () => {
+  const { lang } = useDemo();
+  const dict = getDict(lang);
+  return (
   <div className="stack-5">
     <PageHeader
       eyebrow="Workspace · Intake"
-      title="New brief"
-      subtitle="Choose a synced Gmail message or paste a client request. BriefReady shows what was said, what is unclear, and what is still missing."
+      title={dict.newBriefTitle}
+      subtitle={dict.newBriefSub}
     />
+    <JudgeTip tipKey="tip_newBrief" />
 
     <div className="new-brief-layout">
       <div className="card-plain">
@@ -78,4 +85,5 @@ export const NewBriefScreen: React.FC = () => (
       </aside>
     </div>
   </div>
-);
+  );
+};

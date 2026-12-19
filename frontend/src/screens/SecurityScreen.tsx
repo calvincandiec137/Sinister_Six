@@ -1,7 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import type { Channel } from '../types/ui';
 import { useDemo } from '../store/demoStore';
-import { STRINGS } from '../copy/strings';
 import { maskText } from '../shield/mask';
 import { Badge } from '../components/Badge';
 import { Banner } from '../components/Banner';
@@ -16,6 +15,8 @@ import { CheckIcon, LockIcon } from '../components/Icons';
 import { PageHeader } from '../components/Layout';
 import { useHealth } from '../api/useHealth';
 import { GmailIntegrationPanel } from '../components/GmailIntegrationPanel';
+import { JudgeTip } from '../components/JudgeTip';
+import { getDict } from '../i18n/translations';
 
 const FLOW = [
   { title: 'Client message', body: 'You paste or pick a message. It is saved on your BriefReady server.' },
@@ -83,7 +84,8 @@ const AiProviderCard: React.FC = () => {
 };
 
 export const SecurityScreen: React.FC = () => {
-  const { state, dispatch, showToast } = useDemo();
+  const { state, dispatch, showToast, lang } = useDemo();
+  const dict = getDict(lang);
   const [connectModalChannel, setConnectModalChannel] = useState<Channel | null>(null);
   const [clearModalOpen, setClearModalOpen] = useState(false);
   const [auditFilter, setAuditFilter] = useState<'All' | 'Approved' | 'Blocked'>('All');
@@ -115,10 +117,11 @@ export const SecurityScreen: React.FC = () => {
   return (
     <div className="stack-5">
       <PageHeader
-        eyebrow="Settings"
-        title={STRINGS.security.title}
-        subtitle="AI provider status, how client data is handled, and your Gmail connection. WhatsApp setup is still a demo."
+        eyebrow={dict.settings}
+        title={dict.securityTitle}
+        subtitle={dict.securitySub}
       />
+      <JudgeTip tipKey="tip_security" />
 
       <div className="doc-layout">
         <nav className="doc-index" aria-label="On this page">
