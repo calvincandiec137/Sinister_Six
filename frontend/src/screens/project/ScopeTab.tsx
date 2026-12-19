@@ -1,4 +1,11 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  BAKERY_SCOPE_RAW,
+  demoKindForProject,
+  GYM_SCOPE_RAW,
+  SALON_SCOPE_RAW,
+} from '../../mock/fixtures';
+import { getDict } from '../../i18n/translations';
 import { api } from '../../api/client';
 import { useAction } from '../../api/useAsync';
 import type { Finding } from '../../types/api';
@@ -17,9 +24,24 @@ const KIND_LABEL: Record<Finding['kind'], string> = { new: 'New request', change
 
 export const ScopeTab: React.FC = () => {
   const { ws, update, goTab, label } = useProject();
-  const { showToast } = useDemo();
+  const { showToast, lang } = useDemo();
+  const dict = getDict(lang);
   const { busy, error, run } = useAction();
   const [text, setText] = useState('');
+  const reqRaw = ws.messages.find((m) => m.kind === 'request')?.raw_text;
+  const demoKind = demoKindForProject(reqRaw, ws.client.business);
+  const prefilledForPid = useRef<number | null>(null);
+
+  useEffect(() => {
+    const pid = ws.project.id;
+    if (prefilledForPid.current === pid) return;
+    prefilledForPid.current = pid;
+    if (demoKind) {
+      setText(demoKind === 'salon' ? SALON_SCOPE_RAW : demoKind === 'gym' ? GYM_SCOPE_RAW : BAKERY_SCOPE_RAW);
+    } else {
+      setText('');
+    }
+  }, [ws.project.id, demoKind]);
   const [semantic, setSemantic] = useState<{ status: string; reason?: string | null } | null>(null);
   const [adding, setAdding] = useState<Finding | null>(null);
   const [filter, setFilter] = useState<'open' | 'all'>('open');
@@ -45,7 +67,20 @@ export const ScopeTab: React.FC = () => {
             Compared with the confirmed brief ({confirmedCount} confirmed items) and the Not Included list. Number, date and budget
             changes are caught by code; the AI handles the rest. Findings never change the brief by themselves.
           </p>
-          <Textarea id="scope-text" label="Client message" value={text} rows={4} onChange={(e) => setText(e.target.value)} />
+          <Textarea
+            id="scope-text"
+            label="Client message"
+            value={text}
+            rows={4}
+            hint={demoKind ? dict.prefillReadyHint : dict.enterRunHint}
+            onChange={(e) => setText(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                if (!busy && text.trim()) void check();
+              }
+            }}
+          />
           <ErrorBanner error={error} />
           <div>
             <Button variant="primary" disabled={!!busy || !text.trim()} onClick={check}>{busy === 'check' ? 'Checking…' : 'Check scope'}</Button>

@@ -13,11 +13,14 @@ import { ConfirmModal } from '../components/Modal';
 import { Table } from '../components/Table';
 import { Tabs } from '../components/Tabs';
 import { PageHeader } from '../components/Layout';
+import { JudgeTip } from '../components/JudgeTip';
+import { getDict } from '../i18n/translations';
 
 export const ClientsScreen: React.FC = () => {
   const { clientId } = useParams<{ clientId?: string }>();
   const navigate = useNavigate();
-  const { state, dispatch, showToast } = useDemo();
+  const { state, dispatch, showToast, lang } = useDemo();
+  const dict = getDict(lang);
 
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'All' | ClientStatus>('All');
@@ -337,10 +340,11 @@ export const ClientsScreen: React.FC = () => {
   return (
     <div className="stack-5">
       <PageHeader
-        eyebrow={<>Clients <Badge tone="neutral">Simulated demo data</Badge></>}
-        title={STRINGS.clients.title}
-        subtitle="Sample client history. Clients you analyse link to their real, saved project."
+        eyebrow={<>{dict.clientsTitle} <Badge tone="neutral">Simulated demo data</Badge></>}
+        title={dict.clientsTitle}
+        subtitle={dict.clientsSub}
       />
+      <JudgeTip tipKey="tip_clients" />
 
       <div className="row-between">
         <div style={{ flex: '1 1 260px', maxWidth: 400 }}>

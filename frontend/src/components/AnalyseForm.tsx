@@ -6,7 +6,16 @@ import type { ChannelId, GmailConnectionStatus, GmailMessage, Workspace } from '
 import { useHealth } from '../api/useHealth';
 import { AnalysisReveal, revealDuration } from './AnalysisReveal';
 import { useDemo } from '../store/demoStore';
-import { BAKERY_RAW, GYM_RAW, SALON_RAW } from '../mock/fixtures';
+import {
+  BAKERY_RAW,
+  GYM_HI_RAW,
+  GYM_MR_RAW,
+  GYM_RAW,
+  SALON_HI_RAW,
+  SALON_MR_RAW,
+  SALON_RAW,
+} from '../mock/fixtures';
+import { getDict } from '../i18n/translations';
 import { maskText } from '../shield/mask';
 import { Badge } from './Badge';
 import { Button } from './Button';
@@ -15,11 +24,6 @@ import { Input, Select, Textarea } from './Field';
 import { ArrowRightIcon, LockIcon, SendIcon } from './Icons';
 import { GmailDemoAccountButton, GmailReplyAction } from './GmailIntegrationPanel';
 
-const SAMPLES = [
-  { label: 'Salon (WhatsApp)', text: SALON_RAW, client: 'Priya', business: 'salon', channel: 'whatsapp' as ChannelId, subject: '' },
-  { label: 'Gym (Gmail)', text: GYM_RAW, client: 'Rohan', business: 'gym', channel: 'gmail' as ChannelId, subject: 'Gym landing page' },
-  { label: 'Bakery (injection test)', text: BAKERY_RAW, client: 'Neha', business: 'bakery', channel: 'gmail' as ChannelId, subject: 'Bakery website' },
-];
 const LIMIT = 6000;
 
 /** Paste a client request and analyse it with POST /api/analyse (Groq or rules-only on the server). */
@@ -30,7 +34,37 @@ export const AnalyseForm: React.FC<{
   textareaRef?: React.Ref<HTMLTextAreaElement>;
   showGmailMessages?: boolean;
 }> = ({ compact = false, hero = false, textareaRef, showGmailMessages = false }) => {
-  const { state, dispatch, showToast } = useDemo();
+  const { state, dispatch, showToast, lang } = useDemo();
+  const dict = getDict(lang);
+  const samples = useMemo(
+    () => [
+      {
+        label: dict.sampleSalon,
+        text: lang === 'hi' ? SALON_HI_RAW : lang === 'mr' ? SALON_MR_RAW : SALON_RAW,
+        client: 'Priya',
+        business: 'salon',
+        channel: 'whatsapp' as ChannelId,
+        subject: '',
+      },
+      {
+        label: dict.sampleGym,
+        text: lang === 'hi' ? GYM_HI_RAW : lang === 'mr' ? GYM_MR_RAW : GYM_RAW,
+        client: 'Rohan',
+        business: 'gym',
+        channel: 'gmail' as ChannelId,
+        subject: 'Gym landing page',
+      },
+      {
+        label: dict.sampleBakery,
+        text: BAKERY_RAW,
+        client: 'Neha',
+        business: 'bakery',
+        channel: 'gmail' as ChannelId,
+        subject: 'Bakery website',
+      },
+    ],
+    [lang, dict.sampleSalon, dict.sampleGym, dict.sampleBakery]
+  );
   const navigate = useNavigate();
   const { busy, error, setError, run } = useAction();
   const [text, setText] = useState(state.pastePrefill || '');
@@ -95,7 +129,7 @@ export const AnalyseForm: React.FC<{
   const tooLong = text.length > LIMIT;
 
   const applySample = (i: number) => {
-    const s = SAMPLES[i];
+    const s = samples[i];
     setText(s.text);
     setClientName(s.client);
     setClientEmail('');
@@ -171,18 +205,18 @@ export const AnalyseForm: React.FC<{
           <div className={`paste-pill ${text.trim() ? 'has-text' : ''}`}>
             <label htmlFor="hero-paste" className="sr-only">Paste your client message</label>
             <textarea id="hero-paste" ref={textareaRef} className="paste-input" value={text} rows={2}
-              placeholder="Paste your client message…"
+              placeholder={dict.clientMsgPlaceholder}
               onChange={(e) => { setText(e.target.value); setError(null); }}
-              onKeyDown={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); submit(); } }} />
+              onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); submit(); } }} />
             <button type="submit" className="paste-send" disabled={!!busy || !text.trim() || tooLong}
-              aria-label={busy === 'analyse' ? 'Analysing message' : 'Analyse message'}>
+              aria-label={busy === 'analyse' ? dict.analysingBtn : dict.analyseBtn}>
               {busy === 'analyse' ? <span className="spinner" aria-hidden="true" /> : <SendIcon />}
             </button>
           </div>
           <div className="hero-composer-meta">
             <div className="row-tight" role="group" aria-label="Sample messages">
-              <span className="label-mono">Try:</span>
-              {SAMPLES.slice(0, 2).map((s, i) => (
+              <span className="label-mono">{dict.trySample}</span>
+              {samples.slice(0, 2).map((s, i) => (
                 <button key={s.label} type="button" className="chip-btn" onClick={() => applySample(i)}>{s.label}</button>
               ))}
             </div>
@@ -270,15 +304,27 @@ export const AnalyseForm: React.FC<{
       )}
       {!showGmailMessages && (
         <div className="row-tight" role="group" aria-label="Sample messages">
-          <span className="subtle">Try a sample:</span>
-          {SAMPLES.map((s, i) => (
+          <span className="subtle">{dict.trySample}</span>
+          {samples.map((s, i) => (
             <Button key={s.label} size="sm" onClick={() => applySample(i)}>{s.label}</Button>
           ))}
         </div>
       )}
-      <Textarea id="home-paste-textarea" label="Client message" value={text} rows={compact ? 5 : 7}
+      <Textarea
+        id="home-paste-textarea"
+        label={dict.clientMsgLabel}
+        value={text}
+        rows={compact ? 5 : 7}
+        hint={dict.enterHint}
         onChange={(e) => { setText(e.target.value); setError(null); }}
-        placeholder="Paste the client's message, e.g. “Build a modern website for my business. I need it quickly.”" />
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' && !e.shiftKey) {
+            e.preventDefault();
+            submit();
+          }
+        }}
+        placeholder={dict.clientMsgPlaceholder}
+      />
       <div className="row-between subtle">
         <span style={{ color: tooLong ? 'var(--missing)' : undefined }}>{text.length.toLocaleString()} / {LIMIT.toLocaleString()} characters</span>
         <span className="row-tight"><LockIcon size={13} /> {shield.summary}. Masking also runs on the server before any AI call.</span>
@@ -288,9 +334,9 @@ export const AnalyseForm: React.FC<{
           <summary className="subtle">Client details (optional){clientName ? ` · ${clientName}` : ''} · {channel === 'gmail' ? 'Gmail' : 'WhatsApp'}</summary>
           <div style={{ marginTop: 'var(--sp-3)' }}>
       <div className="grid-2">
-            <Input id="new-client" label="Client name" value={clientName} onChange={(e) => setClientName(e.target.value)} placeholder="e.g. Priya" />
-            <Input id="new-business" label="Business" value={business} onChange={(e) => setBusiness(e.target.value)} placeholder="e.g. salon" />
-            <Select id="new-channel" label="Channel" value={channel} onChange={(e) => setChannel(e.target.value as ChannelId)}>
+            <Input id="new-client" label={dict.clientNameLabel} value={clientName} onChange={(e) => setClientName(e.target.value)} placeholder="e.g. Priya" />
+            <Input id="new-business" label={dict.businessLabel} value={business} onChange={(e) => setBusiness(e.target.value)} placeholder="e.g. salon" />
+            <Select id="new-channel" label={dict.channelLabel} value={channel} onChange={(e) => setChannel(e.target.value as ChannelId)}>
               <option value="whatsapp">WhatsApp</option>
               <option value="gmail">Gmail</option>
             </Select>
@@ -306,9 +352,9 @@ export const AnalyseForm: React.FC<{
         </details>
       ) : (
       <div className="grid-2">
-          <Input id="new-client" label="Client name" value={clientName} onChange={(e) => setClientName(e.target.value)} placeholder="e.g. Priya" />
-          <Input id="new-business" label="Business" value={business} onChange={(e) => setBusiness(e.target.value)} placeholder="e.g. salon" />
-          <Select id="new-channel" label="Channel" value={channel} onChange={(e) => setChannel(e.target.value as ChannelId)}>
+          <Input id="new-client" label={dict.clientNameLabel} value={clientName} onChange={(e) => setClientName(e.target.value)} placeholder="e.g. Priya" />
+          <Input id="new-business" label={dict.businessLabel} value={business} onChange={(e) => setBusiness(e.target.value)} placeholder="e.g. salon" />
+          <Select id="new-channel" label={dict.channelLabel} value={channel} onChange={(e) => setChannel(e.target.value as ChannelId)}>
             <option value="whatsapp">WhatsApp</option>
             <option value="gmail">Gmail</option>
           </Select>
@@ -332,7 +378,7 @@ export const AnalyseForm: React.FC<{
       />
       <div className="row">
         <Button type="submit" variant="primary" disabled={!!busy || !text.trim() || tooLong}>
-          {busy === 'analyse' ? 'Analysing…' : <>Analyse message <ArrowRightIcon /></>}
+          {busy === 'analyse' ? dict.analysingBtn : <>{dict.analyseBtn} <ArrowRightIcon /></>}
         </Button>
         {!text.trim() && <span className="subtle">Paste a message or pick a sample to start.</span>}
         {tooLong && <span className="subtle" style={{ color: 'var(--missing)' }}>Shorten the message to {LIMIT.toLocaleString()} characters.</span>}

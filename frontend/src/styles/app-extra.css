@@ -547,3 +547,77 @@ button.app-bottom-item {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+/* compact yellow judge guide banner */
+.judge-tip {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  padding: 9px 13px;
+  background: var(--unclear-bg);
+  border: 1px solid var(--unclear-bd);
+  border-left: 3px solid var(--unclear);
+  border-radius: 2px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--text);
+}
+
+.judge-tip-icon {
+  display: grid;
+  place-items: center;
+  color: var(--unclear);
+}
+
+.judge-tip-text {
+  margin: 0;
+  color: var(--text);
+}
+
+.judge-tip-text strong {
+  color: var(--unclear);
+  font-weight: 600;
+  margin-right: 6px;
+}
+
+/* compact EN | हिं | मरा language switcher */
+.lang-switcher {
+  display: inline-flex;
+  align-items: stretch;
+  border: 1px solid var(--line-strong);
+  border-radius: 2px;
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.lang-btn {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  padding: 5px 8px;
+  cursor: pointer;
+  transition: background-color var(--dur) var(--ease), color var(--dur) var(--ease);
+}
+
+.lang-btn + .lang-btn {
+  border-left: 1px solid var(--line);
+}
+
+.lang-btn:hover {
+  color: var(--text-strong);
+  background: var(--surface-2);
+}
+
+.lang-btn.is-active {
+  background: var(--primary-soft);
+  color: var(--violet);
+}
+
+.enter-hint {
+  font-size: 12px;
+  color: var(--subtle);
+}

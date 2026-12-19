@@ -10,7 +10,6 @@ import type {
 } from '../types/api';
 import type { PolicyHistoryEntry as LegacyPolicyHistoryEntry } from '../types/ui';
 import { useDemo } from '../store/demoStore';
-import { STRINGS } from '../copy/strings';
 import { api, ApiError, errorMessage } from '../api/client';
 import { Badge } from '../components/Badge';
 import { Banner } from '../components/Banner';
@@ -22,6 +21,8 @@ import { SegmentedControl } from '../components/SegmentedControl';
 import { Switch } from '../components/Switch';
 import { Table } from '../components/Table';
 import { askedFieldsCount, diffPolicyVersions, POLICY_QUESTION_FIELDS } from '../policy/v4';
+import { JudgeTip } from '../components/JudgeTip';
+import { getDict } from '../i18n/translations';
 
 const TEST_EXAMPLES = [
   'Do you already have a domain?',
@@ -97,7 +98,8 @@ function addLocalHistoryMetadata(
 }
 
 export const PolicyScreen: React.FC = () => {
-  const { state } = useDemo();
+  const { state, lang } = useDemo();
+  const dict = getDict(lang);
   const [savedPolicy, setSavedPolicy] = useState<PolicyV4 | null>(null);
   const [draft, setDraft] = useState<PolicyV4 | null>(null);
   const [history, setHistory] = useState<DisplayPolicyHistoryVersion[]>([]);
@@ -324,11 +326,12 @@ export const PolicyScreen: React.FC = () => {
   return (
     <div className="stack-5">
       <PageHeader
-        eyebrow="Settings"
-        title={STRINGS.policy.title}
-        subtitle={STRINGS.policy.subtitle}
+        eyebrow={dict.settings}
+        title={dict.policyTitle}
+        subtitle={dict.policySub}
         actions={headerActions}
       />
+      <JudgeTip tipKey="tip_policy" />
 
       {loadingError && (
         <Banner tone="danger">

@@ -2,7 +2,6 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import type { Channel } from '../types/ui';
 import { useDemo } from '../store/demoStore';
-import { STRINGS } from '../copy/strings';
 import { api, errorMessage } from '../api/client';
 import { Badge } from '../components/Badge';
 import { Banner } from '../components/Banner';
@@ -17,6 +16,8 @@ import { BriefMap } from '../components/BriefMap';
 import { canonicalDecisions, canonicalProgress } from '../lib/readiness';
 import type { Workspace } from '../types/api';
 import { GmailIntegrationPanel } from '../components/GmailIntegrationPanel';
+import { JudgeTip } from '../components/JudgeTip';
+import { getDict } from '../i18n/translations';
 
 /** Context for the selected (simulated) thread. A linked project shows its REAL brief state. */
 const InboxContext: React.FC<{ name?: string; business?: string; projectId?: number; channel?: Channel }> = ({ name, business, projectId, channel }) => {
@@ -88,7 +89,8 @@ const InboxContext: React.FC<{ name?: string; business?: string; projectId?: num
 export const InboxScreen: React.FC = () => {
   const { threadId } = useParams<{ threadId?: string }>();
   const navigate = useNavigate();
-  const { state, dispatch, showToast } = useDemo();
+  const { state, dispatch, showToast, lang } = useDemo();
+  const dict = getDict(lang);
 
   const [search, setSearch] = useState('');
   const [channelFilter, setChannelFilter] = useState<'all' | Channel>('all');
@@ -189,10 +191,11 @@ export const InboxScreen: React.FC = () => {
   return (
     <div className="stack-5">
       <PageHeader
-        eyebrow={<>Inbox <Badge tone="neutral">WhatsApp demo threads</Badge></>}
-        title={STRINGS.inbox.title}
-        subtitle="Synced Gmail appears below. The WhatsApp conversations further down are sample data; their replies are simulated."
+        eyebrow={<>{dict.inboxTitle} <Badge tone="neutral">WhatsApp demo threads</Badge></>}
+        title={dict.inboxTitle}
+        subtitle={dict.inboxSub}
       />
+      <JudgeTip tipKey="tip_inbox" />
 
       <GmailIntegrationPanel showMessages />
 

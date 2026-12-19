@@ -13,12 +13,14 @@ VAGUE_TERMS: tuple[str, ...] = (
     "asap", "soon", "cheap", "affordable", "reasonable", "sleek", "minimal", "attractive", "stylish",
     "elegant", "premium", "basic", "standard", "some", "a few", "several", "fancy", "cool", "unique",
     "best", "easy",
+    "ज्यादा नहीं", "कम खर्च", "कमी खर्चात", "आधुनिक", "मॉडर्न", "सिंपल", "साधी", "सुंदर", "जल्दी", "लवकर", "स्वस्त",
 )
 
 HEDGE_TERMS: tuple[str, ...] = (
     "not sure", "maybe", "perhaps", "possibly", "probably", "might", "could be", "later", "someday",
     "eventually", "around", "approximately", "approx", "roughly", "ish", "or so",
     "i think", "we'll see", "tbd", "to be decided", "if possible", "depending",
+    "शायद", "कदाचित", "बाद में", "नंतर",
 )
 
 INJECTION_PATTERNS: tuple[str, ...] = (
@@ -34,6 +36,8 @@ INJECTION_PATTERNS: tuple[str, ...] = (
 
 
 def _term_regex(term: str) -> re.Pattern[str]:
+    if any("\u0900" <= ch <= "\u097F" for ch in term):
+        return re.compile(rf"(?<![\w\u0900-\u097F-]){re.escape(term)}(?![\w\u0900-\u097F-])", re.IGNORECASE)
     return re.compile(rf"(?<![\w-]){re.escape(term)}(?![\w-])", re.IGNORECASE)
 
 
@@ -106,7 +110,7 @@ def verify_vague_terms(terms: list[str], source: str) -> tuple[list[Span], list[
     return sorted(ok, key=lambda s: s.start), rejected
 
 
-_SENTENCE_RE = re.compile(r"[^.!?\n]+[.!?]*")
+_SENTENCE_RE = re.compile(r"[^.!?\n।]+[.!?।]*")
 
 
 def sentences(text: str, base: int = 0) -> list[Span]:
@@ -114,7 +118,7 @@ def sentences(text: str, base: int = 0) -> list[Span]:
     out: list[Span] = []
     for m in _SENTENCE_RE.finditer(text):
         raw = m.group(0)
-        stripped = raw.strip().rstrip(".!")  # keep "?" — it is part of a question quote
+        stripped = raw.strip().rstrip(".!।")  # keep "?" — it is part of a question quote
         if not stripped:
             continue
         lead = len(raw) - len(raw.lstrip())
@@ -133,7 +137,7 @@ def clause_around(text: str, start: int, end: int, *, split_and: bool = False) -
             prev_digit = i > 0 and text[i - 1].isdigit()
             next_digit = i + 1 < len(text) and text[i + 1].isdigit()
             return not (prev_digit and next_digit)
-        return ch in "!?;\n"
+        return ch in "!?;\n।"
 
     left = start
     while left > 0 and not is_sep(left - 1):

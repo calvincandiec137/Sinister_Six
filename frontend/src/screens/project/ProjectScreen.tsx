@@ -16,6 +16,8 @@ import { ErrorBanner } from '../../components/ErrorBanner';
 import { SettingsIcon } from '../../components/Icons';
 import { LoadingBlock, PageHeader } from '../../components/Layout';
 import { Tabs } from '../../components/Tabs';
+import { JudgeTip, type TipKey } from '../../components/JudgeTip';
+import { getDict } from '../../i18n/translations';
 import { ProjectContext, resolveTab, type TabId } from './context';
 import { nextAction } from './nextAction';
 import { ReviewTab } from './ReviewTab';
@@ -47,7 +49,8 @@ export const ProjectScreen: React.FC = () => {
   const pid = Number(projectId);
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
-  const { dispatch, showToast } = useDemo();
+  const { dispatch, showToast, lang } = useDemo();
+  const dict = getDict(lang);
   const { locked } = useAccount();
   const [ws, setWs] = useState<Workspace | null>(null);
   const [loadError, setLoadError] = useState<Error | null>(null);
@@ -121,16 +124,29 @@ export const ProjectScreen: React.FC = () => {
   const openFindings = ws.findings.filter((f) => f.status === 'open').length;
   const pendingApprovals = ws.approvals.filter((a) => a.status === 'pending' || a.status === 'approved').length;
   const openItems = ws.missing.length;
-  const tabItems = TABS.map((t) => ({
-    id: t.id,
-    label:
-      t.id === 'review' && openItems ? `${t.label} · ${openItems} open`
-      : t.id === 'ask' && pendingApprovals ? `${t.label} · ${pendingApprovals}`
-      : t.id === 'replies' && pendingProposals ? `${t.label} · ${pendingProposals}`
-      : locked && GATED_TABS.includes(t.id) ? `${t.label} · locked`
-      : t.id === 'scope' && openFindings ? `${t.label} · ${openFindings}`
-      : t.label,
-  }));
+  const localizedTabs: Record<TabId, string> = {
+    review: dict.tabReview,
+    ask: dict.tabAsk,
+    replies: dict.tabReplies,
+    scope: dict.tabScope,
+    brief: dict.tabBrief,
+    proposal: dict.tabProposal,
+    invoice: dict.tabInvoice,
+    history: dict.tabHistory,
+  };
+  const tabItems = TABS.map((t) => {
+    const labelText = localizedTabs[t.id] ?? t.label;
+    return {
+      id: t.id,
+      label:
+        t.id === 'review' && openItems ? `${labelText} · ${openItems}`
+        : t.id === 'ask' && pendingApprovals ? `${labelText} · ${pendingApprovals}`
+        : t.id === 'replies' && pendingProposals ? `${labelText} · ${pendingProposals}`
+        : locked && GATED_TABS.includes(t.id) ? `${labelText} · ${dict.lockedSuffix}`
+        : t.id === 'scope' && openFindings ? `${labelText} · ${openFindings}`
+        : labelText,
+    };
+  });
 
   return (
     <ProjectContext.Provider value={ctx}>
@@ -203,7 +219,9 @@ export const ProjectScreen: React.FC = () => {
 
         <Tabs ariaLabel="Project sections" activeId={tab} onChange={(id) => goTab(id)} items={tabItems} />
 
-        <div role="tabpanel" aria-label={TABS.find((t) => t.id === tab)?.label}>
+        <JudgeTip tipKey={`tip_${tab}` as TipKey} />
+
+        <div role="tabpanel" aria-label={localizedTabs[tab] ?? TABS.find((t) => t.id === tab)?.label}>
           {tab === 'review' && <ReviewTab />}
           {tab === 'ask' && <AskTab />}
           {tab === 'replies' && <RepliesTab />}

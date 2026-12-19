@@ -22,10 +22,23 @@ import { DEMO_TIME_SHORT, DEMO_TODAY_KEY } from '../copy/strings';
 import type { ToastItem } from '../components/Toast';
 
 // v2: briefs moved to the backend; older session data is ignored.
+import type { Lang } from '../i18n/translations';
+
 const STORAGE_KEY = 'briefready:v2:demo';
 const THEME_KEY = 'briefready:v2:theme';
+const LANG_KEY = 'briefready:v1:lang';
 
 export type ThemeMode = 'light' | 'dark' | 'auto';
+
+function readInitialLang(): Lang {
+  try {
+    const saved = window.localStorage.getItem(LANG_KEY);
+    if (saved === 'hi' || saved === 'mr' || saved === 'en') return saved;
+  } catch {
+    // ignore storage errors
+  }
+  return 'en';
+}
 
 export interface DemoState {
   counter: number;
@@ -285,6 +298,8 @@ interface DemoContextValue {
   storageBlocked: boolean;
   theme: ThemeMode;
   setTheme: (mode: ThemeMode) => void;
+  lang: Lang;
+  setLang: (lang: Lang) => void;
   toasts: ToastItem[];
   showToast: (text: string) => void;
   getSentTodayCount: (clientId: string) => number;
@@ -307,6 +322,7 @@ export const DemoProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [state, dispatch] = useReducer(reducer, initialState);
   const [storageBlocked, setStorageBlocked] = useState(initialBlocked);
   const [theme, setThemeState] = useState<ThemeMode>(readInitialTheme);
+  const [lang, setLangState] = useState<Lang>(readInitialLang);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const [toastSeq, setToastSeq] = useState(1);
 
@@ -334,6 +350,15 @@ export const DemoProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const setTheme = useCallback((mode: ThemeMode) => {
     setThemeState(mode);
+  }, []);
+
+  const setLang = useCallback((nextLang: Lang) => {
+    setLangState(nextLang);
+    try {
+      window.localStorage.setItem(LANG_KEY, nextLang);
+    } catch {
+      // ignore
+    }
   }, []);
 
   const showToast = useCallback(
@@ -365,6 +390,8 @@ export const DemoProvider: React.FC<{ children: React.ReactNode }> = ({ children
         storageBlocked,
         theme,
         setTheme,
+        lang,
+        setLang,
         toasts,
         showToast,
         getSentTodayCount,
