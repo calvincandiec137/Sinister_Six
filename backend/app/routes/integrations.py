@@ -65,7 +65,10 @@ def gmail_connect(db: Session = Depends(get_db), user: User = Depends(current_us
 
 
 def _callback_redirect(status: str) -> RedirectResponse:
-    return RedirectResponse(f"{get_settings().frontend_url}/security?gmail={status}", status_code=303)
+    # Vercel environment URLs are commonly configured with a trailing slash.
+    # Trim it before appending the route so OAuth never returns to //security.
+    frontend_url = get_settings().frontend_url.strip().rstrip("/")
+    return RedirectResponse(f"{frontend_url}/security?gmail={status}", status_code=303)
 
 
 @router.get("/callback", include_in_schema=False)
