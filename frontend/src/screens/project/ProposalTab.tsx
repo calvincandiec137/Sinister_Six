@@ -206,6 +206,7 @@ export const ProposalTab: React.FC = () => {
   const [deleteComponent, setDeleteComponent] = useState<string | null>(null);
   const [replaceOpen, setReplaceOpen] = useState(false);
   const [acknowledgeOpen, setAcknowledgeOpen] = useState(false);
+  const [saveBeforePdfOpen, setSaveBeforePdfOpen] = useState(false);
   const [loadError, setLoadError] = useState<Error | null>(null);
   const pid = ws.project.id;
 
@@ -258,8 +259,50 @@ export const ProposalTab: React.FC = () => {
   const renameComponent = () => run('rename', async () => { if (!rename?.value.trim()) return; saveState(await api.renameProposalComponent(pid, rename.old, rename.value.trim())); setRename(null); });
   const confirmDeleteComponent = () => run('delete-component', async () => { if (deleteComponent) saveState(await api.deleteProposalComponent(pid, deleteComponent)); setDeleteComponent(null); });
   const addTask = () => run('add-task', async () => { const component = newTask.component || componentNames[0] || ''; if (!component || !newTask.name.trim()) return; saveState(await api.addProposalTask(pid, { ...newTask, component, name: newTask.name.trim() })); setNewTask({ ...newTask, component, name: '' }); });
-  const downloadPdf = (acknowledgeChanges = false) => run('pdf', async () => { const blob = await api.proposalPdf(pid, acknowledgeChanges); const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = `proposal-${ws.project.name.replace(/\W+/g, '-').toLowerCase()}.pdf`; a.click(); URL.revokeObjectURL(url); setAcknowledgeOpen(false); });
-  const requestPdf = () => state.brief_changed ? setAcknowledgeOpen(true) : void downloadPdf(false);
+  const triggerPdfDownload = async (acknowledgeChanges: boolean) => {
+    const blob = await api.proposalPdf(pid, acknowledgeChanges);
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `proposal-${ws.project.name.replace(/\W+/g, '-').toLowerCase()}.pdf`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+  const downloadPdf = (acknowledgeChanges = false) => run('pdf', async () => {
+    await triggerPdfDownload(acknowledgeChanges);
+    setAcknowledgeOpen(false);
+  });
+  const savedRate = state.settings.hourly_rate ?? '';
+  const savedHours = state.settings.hours_per_day;
+  const savedDeadline = state.settings.deadline_date ?? state.deadline_suggestion.date ?? '';
+  const hasUnsavedSettings = !state.settings.hourly_rate || rate !== savedRate || hoursPerDay !== savedHours || deadline !== savedDeadline;
+  const requestPdf = () => {
+    if (hasUnsavedSettings) {
+      setSaveBeforePdfOpen(true);
+      return;
+    }
+    if (state.brief_changed) setAcknowledgeOpen(true);
+    else void downloadPdf(false);
+  };
+  const saveAndDownloadPdf = () => run('pdf', async () => {
+    if (!rate.trim()) {
+      setSaveBeforePdfOpen(false);
+      throw new Error('Enter an hourly rate in Estimate settings before saving and downloading the PDF.');
+    }
+    const updated = await api.patchProposal(pid, {
+      hourly_rate: rate,
+      hours_per_day: hoursPerDay,
+      deadline_date: deadline || null,
+    });
+    saveState(updated);
+    setSaveBeforePdfOpen(false);
+    showToast('Proposal settings saved');
+    if (updated.brief_changed) {
+      setAcknowledgeOpen(true);
+      return;
+    }
+    await triggerPdfDownload(false);
+  });
 
   return (
     <div className="stack-4">
@@ -286,6 +329,23 @@ export const ProposalTab: React.FC = () => {
       <ConfirmModal open={replaceOpen} title="Replace proposal customisations?" message="This will regenerate the proposal and may replace manually edited or added tasks, renamed components, and deleted tasks. Continue only if you want to discard those customisations." confirmLabel="Replace customisations" onConfirm={() => void generate(true)} onCancel={() => setReplaceOpen(false)} />
       <ConfirmModal open={deleteComponent !== null} title="Delete component?" message={`This removes ${deleteComponent ?? 'this component'} and all its tasks. Deleted rule tasks will stay suppressed if you regenerate.`} confirmLabel="Delete component" onConfirm={confirmDeleteComponent} onCancel={() => setDeleteComponent(null)} />
       <ConfirmModal open={acknowledgeOpen} title="Acknowledge brief changes" message={`The brief changed after this proposal was generated:\n${state.changes.join('\n') || 'The saved brief fingerprint differs.'}\n\nThe PDF will use the saved proposal breakdown and the original proposal snapshot. Export anyway?`} confirmLabel="Acknowledge and export PDF" danger={false} onConfirm={() => void downloadPdf(true)} onCancel={() => setAcknowledgeOpen(false)} />
+      <ConfirmModal
+        open={saveBeforePdfOpen}
+        title="Save estimate settings before downloading?"
+        message={rate.trim()
+          ? `Your estimate settings (Hourly rate ₹${rate}, ${hoursPerDay} hrs/day${deadline ? `, Deadline ${deadline}` : ''}) are not saved on the server yet.\n\nSave these settings now and download the PDF?`
+          : 'No hourly rate is saved yet. Enter an hourly rate in Estimate settings, then save before exporting the PDF.'}
+        confirmLabel={rate.trim() ? 'Save settings & download PDF' : 'OK'}
+        danger={false}
+        onConfirm={() => {
+          if (!rate.trim()) {
+            setSaveBeforePdfOpen(false);
+            return;
+          }
+          void saveAndDownloadPdf();
+        }}
+        onCancel={() => setSaveBeforePdfOpen(false)}
+      />
     </div>
   );
 };
